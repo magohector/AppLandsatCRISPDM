@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{{ dep.title }} · {{ APP_NAME }}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ asset('img/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ asset('vendor/fonts/fonts.css') }}">
+  <link rel="stylesheet" href="{{ asset('vendor/bootstrap/css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ asset('vendor/fontawesome/css/all.min.css') }}">
+  <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+</head>
+<body class="public-body">
+<header class="public-header">
+  <a href="{{ url_for('projects.index') }}"><img src="{{ asset('img/logo-unir-blanco.svg') }}" alt="UNIR - La Universidad en Internet"></a>
+  <span class="title text-truncate">{{ dep.title }}</span>
+</header>
+<main class="public-main" id="public-main">
+  <div id="public-map" class="public-map"></div>
+  <div class="fs-overlay">{% from "_macros.html" import fullscreen_button %}{{ fullscreen_button('public-main') }}</div>
+  <button type="button" class="btn btn-sm btn-light shadow-sm public-panel-open" id="public-panel-open"
+          aria-controls="public-panel" aria-expanded="false" title="Mostrar panel"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i>Panel</button>
+  <aside class="public-panel card shadow-sm" id="public-panel" aria-label="Panel del mapa">
+    <button type="button" class="btn btn-sm btn-link text-secondary public-panel-toggle" id="public-panel-close"
+            aria-controls="public-panel" aria-expanded="true" title="Ocultar panel" aria-label="Ocultar panel"><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+    <div class="card-body">
+      <h1 class="h5 mb-1">{{ dep.title }}</h1>
+      <p class="small text-muted mb-2">{{ dep.description or '' }}</p>
+      <div id="public-legend" class="mb-2"></div>
+      <label class="form-label small mb-0" for="opacity">Opacidad adicional</label>
+      <input type="range" class="form-range" id="opacity" title="Transparencia de la capa del mapa" min="0" max="1" step="0.05" value="{{ '1' if dep.opacity else '0.6' }}">
+      <div class="small text-muted mb-2"><i class="fa-solid fa-hand-pointer me-1"></i>Haga clic en el mapa para consultar el valor aproximado en ese punto.</div>
+      {% if dep.allow_public_predict %}
+      <button type="button" class="btn btn-sm btn-cta w-100 mb-2" id="mt-mode-predict"><i class="fa-solid fa-crosshairs me-1"></i>Predecir punto</button>
+      {% include "deploy/_predict_panel.html" %}
+      {% endif %}
+      <div class="d-grid gap-1 mt-2">
+        <a class="btn btn-sm btn-outline-dark" href="{{ url_for('public.download', slug=dep.slug, fmt='png') }}"><i class="fa-solid fa-image me-1"></i>PNG</a>
+        <a class="btn btn-sm btn-outline-dark" href="{{ url_for('public.download', slug=dep.slug, fmt='tif3857') }}"><i class="fa-solid fa-file-image me-1"></i>GeoTIFF EPSG:3857</a>
+        <a class="btn btn-sm btn-outline-dark" href="{{ url_for('public.download', slug=dep.slug, fmt='tif4326') }}"><i class="fa-solid fa-file-image me-1"></i>GeoTIFF EPSG:4326</a>
+        <a class="btn btn-sm btn-primary" href="{{ url_for('public.download', slug=dep.slug, fmt='kmz') }}"><i class="fa-solid fa-earth-americas me-1"></i>KMZ (Google Earth)</a>
+      </div>
+    </div>
+  </aside>
+</main>
+<footer class="public-footer"><span>© UNIR - Universidad Internacional de La Rioja</span><span>· {{ APP_NAME }}</span></footer>
+<script>
+  window.PUBLIC = {
+    slug: {{ dep.slug|tojson }}, mapsKey: {{ GOOGLE_MAPS_API_KEY|tojson }}, bounds: {{ dep.bounds_4326|tojson }},
+    overlay: {{ overlay_url|tojson }}, geojson: {{ url_for('public.geojson', slug=dep.slug)|tojson }},
+    legend: {{ legend|tojson }}, units: {{ (dep.units or '')|tojson }}, vmin: {{ dep.vmin|tojson }}, vmax: {{ dep.vmax|tojson }},
+    taskType: {{ dep.task_type|tojson }}, targetName: {{ (dep.project.target_name or 'Valor')|tojson }},
+    opacityBaked: {{ ('true' if dep.opacity else 'false') }}, allowPredict: {{ ('true' if dep.allow_public_predict else 'false') }},
+    pointStyle: {{ dep.point_style|tojson }},
+    urls: { sample: {{ url_for('public.sample', slug=dep.slug)|tojson }}, form: {{ url_for('public.predict_form', slug=dep.slug)|tojson }},
+            predict: {{ url_for('public.predict', slug=dep.slug)|tojson }}, csv: {{ url_for('public.predict_csv', slug=dep.slug)|tojson }} }
+  };
+</script>
+<script src="{{ asset('js/common.js') }}"></script>
+<script src="{{ asset('js/maps.js') }}"></script>
+<script src="{{ asset('js/map_tools.js') }}"></script>
+<script src="{{ asset('js/page_public.js') }}"></script>
+</body>
+</html>

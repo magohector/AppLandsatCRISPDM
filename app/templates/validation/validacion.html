@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "_macros.html" import task_badge %}
+{% block title %}Validación · {{ project.name }}{% endblock %}
+{% block crumb_tail %}<li class="breadcrumb-item active" aria-current="page">Validación</li>{% endblock %}
+{% block head %}
+<style>
+  .vl-chart { min-height: 340px; }
+  #vl-verdict { font-size: .95rem; }
+  .vl-ds label { cursor: pointer; }
+</style>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-scale-balanced me-2"></i>Validación del modelado</h1>
+<div class="text-muted small mb-3">{{ project.name }} {{ task_badge(project) }} · Sprint 9: ¿qué fuente satelital estima mejor la irradiancia? Mismo SVR y mismas particiones de estaciones; validación cruzada aleatoria frente a espacial por bloques y prueba pareada de Wilcoxon.</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-circle-info me-2"></i>Método</div>
+  <div class="card-body small" id="vl-method">
+    <ol class="mb-2">
+      <li><strong>Mismas estaciones.</strong> Se dejan solo las estaciones presentes en todas las fuentes (por coordenadas) y se verifica que la irradiancia medida sea la misma.</li>
+      <li><strong>Mismos pliegues.</strong> Cada esquema reparte las estaciones en k pliegues, que son los mismos para todas las fuentes. En cada pliegue se entrena el SVR con los demás; el escalador se ajusta solo con el entrenamiento.</li>
+      <li><strong>Aleatoria frente a espacial.</strong> Con pliegues aleatorios, cada estación de prueba tiene vecinas casi iguales en el entrenamiento, así que el error sale optimista. Con <em>bloques espaciales</em> de lado L, el pliegue de prueba queda lejos del entrenamiento. Esto estima el error al predecir en zonas sin estaciones, que es lo que hace el mapa. Se sugiere L ≈ rango del variograma de la irradiancia.</li>
+      <li><strong>Prueba pareada.</strong> Para cada estación se compara |error| entre fuentes con la prueba de Wilcoxon de rangos con signo. Como las estaciones vecinas no son independientes, también se aplica sobre la diferencia media por bloque de 20 km. Esa es la prueba prudente.</li>
+    </ol>
+    <div class="text-muted">Los datasets R3 del sprint 8 tienen irradiancia <strong>sintética</strong>: sus resultados solo validan el procedimiento. Para conclusiones use los datasets reales del TFM (<code>landsat_model.csv</code>, <code>modis_model.csv</code>) subidos en Datos.</div>
+  </div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-play me-2"></i>Nuevo experimento</div>
+  <div class="card-body">
+    <form id="vl-form" class="row g-2 align-items-end">
+      <div class="col-12"><div class="row g-3">
+        <div class="col-lg-5"><div class="border rounded p-3 h-100" id="vl-in-model"><div class="fw-semibold mb-2"><i class="fa-solid fa-right-to-bracket me-1"></i>Entrada 1 · Modelo</div>
+          <label class="form-label" for="vl-model">Modelo que se valida</label><select class="form-select" id="vl-model"></select>
+          <div class="small text-muted mt-2" id="vl-model-note"></div></div></div>
+        <div class="col-lg-7"><div class="border rounded p-3 h-100" id="vl-in-data"><div class="fw-semibold mb-2"><i class="fa-solid fa-right-to-bracket me-1"></i>Entrada 2 · Dataset</div>
+          <div class="form-label">Uno, o varios para comparar fuentes (con mapeo confirmado)</div><div id="vl-datasets" class="vl-ds"></div></div></div>
+      </div></div>
+      <div class="col-md-2"><label class="form-label" for="vl-k">Pliegues (k)</label><input class="form-control" type="number" id="vl-k" min="2" max="20" value="5"></div>
+      <div class="col-md-2"><label class="form-label" for="vl-seed">Semilla</label><input class="form-control" type="number" id="vl-seed" min="0" value="2025"></div>
+      <div class="col-md-3"><label class="form-label" for="vl-blocks">Lados de bloque (km)</label><input class="form-control" id="vl-blocks" value="{{ blocks|join(', ') }}"></div>
+      <div class="col-md-2"><label class="form-label" for="vl-buffer" title="Quita del entrenamiento las estaciones a menos de esta distancia de las de prueba (solo bloques)">Zona de exclusión (km)</label><input class="form-control" type="number" step="any" min="0" id="vl-buffer" value="0"></div>
+      <div class="col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="vl-auto" checked><label class="form-check-label" for="vl-auto">Añadir el rango del variograma</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" id="vl-paired" checked><label class="form-check-label" for="vl-paired">Emparejar estaciones y pliegues entre fuentes</label></div></div>
+      <div class="col-md-2 vl-manual"><label class="form-label" for="vl-kernel">Kernel</label><input class="form-control" id="vl-kernel" value="{{ model.kernel }}"></div>
+      <div class="col-md-2 vl-manual"><label class="form-label" for="vl-c">C</label><input class="form-control" type="number" step="any" id="vl-c" value="{{ model.C }}"></div>
+      <div class="col-md-2 vl-manual"><label class="form-label" for="vl-gamma">gamma</label><input class="form-control" type="number" step="any" id="vl-gamma" value="{{ model.gamma }}"></div>
+      <div class="col-md-2 vl-manual"><label class="form-label" for="vl-eps">epsilon</label><input class="form-control" type="number" step="any" id="vl-eps" value="{{ model.epsilon }}"></div>
+      <div class="col-md-2 vl-manual"><label class="form-label" for="vl-scaler">Escalador</label>
+        <select class="form-select" id="vl-scaler">{% for s in ['minmax', 'standard', 'normalizer', 'none'] %}<option value="{{ s }}" {{ 'selected' if s == model.scaler }}>{{ s }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><button class="btn btn-unir w-100" type="submit" id="vl-run"><i class="fa-solid fa-flask me-1"></i>Ejecutar</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-list-check me-2"></i>Experimentos</div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>#</th><th>Fuentes</th><th>k</th><th>Estado</th><th>Avance</th><th>Detalle</th><th></th></tr></thead>
+    <tbody id="vl-jobs"></tbody></table></div>
+  <div class="app-pager px-3 pb-2" id="vl-jobs-pager"></div>
+</div>
+
+<div class="card app-card mb-3" id="vl-result-card"><div class="card-header"><i class="fa-solid fa-chart-column me-2"></i>Resultados <span id="vl-exp-title" class="text-muted small ms-2"></span></div>
+  <div class="card-body" id="vl-result">
+    <div class="text-muted small" id="vl-empty">Ejecute un experimento o abra uno terminado.</div>
+    <div id="vl-body" class="d-none">
+      <div class="alert alert-info py-2" id="vl-verdict"></div>
+      <div class="table-responsive mb-3"><table class="table table-sm small mb-0" id="vl-table">
+        <thead><tr><th>Fuente</th><th>Esquema</th><th class="text-end">Pliegues</th><th class="text-end">RMSE</th><th class="text-end">MAE</th><th class="text-end">R²</th>
+          <th class="text-end">RMSE por pliegue (media ± d.e.)</th><th class="text-end" title="(RMSE del esquema − RMSE aleatorio con el mismo número de pliegues) / RMSE aleatorio">Optimismo de la aleatoria</th><th class="text-end">Dist. media a entrenamiento (km)</th></tr></thead><tbody></tbody></table></div>
+      <div class="row g-3">
+        <div class="col-lg-6"><div id="vl-chart-rmse" class="vl-chart"></div></div>
+        <div class="col-lg-6"><div id="vl-chart-vg" class="vl-chart"></div></div>
+      </div>
+      <h2 class="h6 mt-3">Prueba pareada (Wilcoxon de rangos con signo sobre |error| por estación)</h2>
+      <div class="table-responsive mb-3"><table class="table table-sm small mb-0" id="vl-pairs">
+        <thead><tr><th>Esquema</th><th>A vs. B</th><th class="text-end">RMSE A</th><th class="text-end">RMSE B</th><th class="text-end">Mediana |e<sub>A</sub>|−|e<sub>B</sub>|</th><th class="text-end">A mejor / B mejor</th><th class="text-end">p por estación</th><th class="text-end">p por bloques de 20 km</th><th>Lectura</th></tr></thead><tbody></tbody></table></div>
+      <div class="row g-2 align-items-end mb-2">
+        <div class="col-md-4"><label class="form-label" for="vl-scheme">Esquema para los gráficos</label><select class="form-select" id="vl-scheme"></select></div>
+        <div class="col-md-4"><a class="btn btn-outline-dark" id="vl-oof" href="#"><i class="fa-solid fa-download me-1"></i>Predicciones fuera de pliegue (CSV)</a></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-6"><div id="vl-chart-scatter" class="vl-chart"></div></div>
+        <div class="col-lg-6"><div id="vl-chart-folds" class="vl-chart"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.VL = {{ {'datasets': datasets, 'models': models, 'jobs': jobs, 'jobs_meta': jobs_meta, 'last_done': last_done, 'jobs_running': jobs_running, 'jobs_queued': jobs_queued}|tojson }};
+</script>
+<script src="{{ asset('js/page_validacion.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageValidacion.init());</script>
+{% endblock %}

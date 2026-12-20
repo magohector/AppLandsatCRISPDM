@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% from "_macros.html" import task_badge %}
+{% block title %}Reflectancia · {{ project.name }}{% endblock %}
+{% block crumb_tail %}<li class="breadcrumb-item active" aria-current="page">Reflectancia</li>{% endblock %}
+{% block head %}
+<style>
+  .rf-flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: .35rem; }
+  .rf-step { border: 1px solid #cfd8e3; border-radius: .4rem; padding: .45rem .6rem; background: #f7fafc; min-width: 8.5rem; flex: 1 1 0; }
+  .rf-step b { display: block; font-size: .85rem; }
+  .rf-step span { font-size: .75rem; color: #5b6b7c; }
+  .rf-step.rf-src { background: #eef6ff; border-color: #9cc3ea; }
+  .rf-step.rf-out { background: #eefaf1; border-color: #9fd5ad; }
+  .rf-arrow { align-self: center; color: #8a99a8; }
+  .rf-legend span { display: inline-block; width: .9rem; height: .9rem; border: 1px solid #999; vertical-align: -2px; margin: 0 .2rem 0 .6rem; }
+  .rf-set img { width: 100%; image-rendering: pixelated; border: 1px solid #dde3ea; background: #fff; }
+</style>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-layer-group me-2"></i>Preprocesamiento y reflectancia</h1>
+<div class="text-muted small mb-3">{{ project.name }} {{ task_badge(project) }} · Módulo 2: composición del conjunto de imágenes y «Processing and Data Cleaning» del artículo (solo datos satelitales), con una base de datos PostgreSQL por satélite.</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-diagram-project me-2"></i>Metodología (Figura 1 del artículo, rama satelital)</div>
+  <div class="card-body">
+    <div class="rf-flow" id="rf-flow">
+      <div class="rf-step rf-src"><b>Landsat 7 ETM+ / MODIS</b><span>escenas del módulo 1</span></div><i class="fa-solid fa-arrow-right rf-arrow"></i>
+      <div class="rf-step"><b>1. Conjunto de imágenes</b><span>agrupa por periodo y compone el mosaico (menos nubes primero)</span></div><i class="fa-solid fa-arrow-right rf-arrow"></i>
+      <div class="rf-step"><b>2. Reproject to EPSG:3857</b><span>malla uniforme de {{ res_m|int }} m</span></div><i class="fa-solid fa-arrow-right rf-arrow"></i>
+      <div class="rf-step"><b>3. Clipper</b><span>recorte con el shape activo (Nariño)</span></div><i class="fa-solid fa-arrow-right rf-arrow"></i>
+      <div class="rf-step"><b>4. Convert to DN</b><span>DN → reflectancia (Landsat), DN × 10 000 (MODIS)</span></div><i class="fa-solid fa-arrow-right rf-arrow"></i>
+      <div class="rf-step"><b>5. Apply filter</b><span>Landsat: ACCA (8 filtros) · MODIS: Cloud Mask MOD09</span></div><i class="fa-solid fa-arrow-right rf-arrow"></i>
+      <div class="rf-step"><b>6. Remove data null</b><span>relleno, sin cobertura, bandas inválidas</span></div><i class="fa-solid fa-arrow-right rf-arrow"></i>
+      <div class="rf-step rf-out"><b>PostgreSQL</b><span>BD landsat · BD modis: conjunto + reflectancia</span></div>
+    </div>
+    <details class="small mt-3"><summary>Detalle de los filtros y adaptaciones</summary>
+      <ul class="mb-0 mt-2">
+        <li><strong>ACCA, primera pasada (Landsat).</strong>
+          Filtros 1–3: banda 3 &gt; {{ acca.b3_min }}, NDSI &lt; {{ acca.ndsi_max }} (nieve) y banda 6 &lt; {{ acca.temp_max|int }} K.
+          Si los pasa, el píxel es candidato a nube.
+          Filtros 4–7: (1−b5)·b6 &lt; {{ acca.b56_max|int }}, b4/b3 &lt; {{ acca.b43_max }}, b4/b2 &lt; {{ acca.b42_max }} y b4/b5 &gt; {{ acca.b45_min }}.
+          Si falla alguno, el píxel es <em>ambiguo</em>.
+          Filtro 8: (1−b5)·b6 &gt; {{ acca.b56_warm|int }} indica <em>nube caliente</em>; si no, es <em>nube fría</em>.</li>
+        <li><strong>MODIS Cloud Mask (banderas de estado de MOD09).</strong>
+          Estado «nublado» con cirro medio o alto: nube fría. «Nublado» sin cirro: nube caliente.
+          «Mixto», sombra o nube interna: ambiguo.</li>
+        <li><strong>Adaptación.</strong> El artículo procesa DN de Landsat 7 L1 y MOD09GA. Aquí se procesan los productos
+          que descarga el módulo 1: Landsat 7 Colección 2 L2 (los umbrales de ACCA se aplican sobre la reflectancia de
+          superficie y la temperatura) y MOD09A1/Q1, que trae las mismas banderas de estado que MOD09GA.</li>
+      </ul></details>
+  </div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header d-flex align-items-center"><i class="fa-solid fa-database me-2"></i>PostgreSQL y Tabla 1 (resumen por fuente)
+    <button class="btn btn-sm btn-outline-dark ms-auto" type="button" id="rf-init" {{ 'disabled' if not pg.configured }}><i class="fa-solid fa-plus me-1"></i>Crear bases y tablas</button></div>
+  <div class="card-body small" id="rf-pg"></div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-gears me-2"></i>Nuevo preprocesamiento</div>
+  <div class="card-body">
+    {% if not has_shape %}<div class="alert alert-warning py-2 small">El proyecto no tiene un shape activo. Cárguelo en la fase <strong>Datos</strong>: se usa para recortar el área de estudio (Clipper).</div>{% endif %}
+    <form id="form-rf" class="row g-3" novalidate>
+      <div class="col-md-4"><label class="form-label" for="rf-period">Periodo del conjunto</label>
+        <select class="form-select" id="rf-period">{% for k, v in periods.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="col-md-8 d-flex align-items-end flex-wrap gap-2">
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="rf-all">Todas las procesables</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="rf-pending">Solo sin procesar</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" id="rf-none">Ninguna</button>
+        <button class="btn btn-sm btn-outline-dark" type="button" id="rf-plan"><i class="fa-solid fa-object-group me-1"></i>Ver conjuntos</button>
+        <button class="btn btn-cta ms-auto" type="submit" id="rf-run"><i class="fa-solid fa-play me-1"></i>Procesar <span id="rf-count">0</span> escena(s)</button>
+      </div>
+    </form>
+    <div id="rf-plan-out" class="mt-3"></div>
+    <ul class="nav nav-pills small mt-3" id="rf-scene-tabs" aria-label="Escenas por satélite"></ul>
+    <div class="table-responsive mt-2">
+      <table class="table table-sm align-middle mb-0">
+        <thead class="sticky-top bg-white"><tr><th></th><th>Fecha</th><th>Satélite</th><th>Producto</th><th>Escena</th><th>Nubes</th><th>Conjunto</th><th>Observación</th></tr></thead>
+        <tbody id="rf-scenes"></tbody>
+      </table>
+    </div>
+    <div class="app-pager" id="rf-scenes-pager"></div>
+  </div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-list-check me-2"></i>Trabajos</div>
+  <div class="card-body p-0"><div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>#</th><th>Periodo</th><th>Escenas</th><th>Estado</th><th style="min-width:10rem">Avance</th><th>Detalle</th><th></th></tr></thead>
+      <tbody id="rf-jobs"></tbody>
+    </table></div><div class="app-pager px-3 pb-2" id="rf-jobs-pager"></div></div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-images me-2"></i>Conjuntos procesados</div>
+  <div class="card-body">
+    <div class="small text-muted mb-2 rf-legend">(a) Conjunto de imágenes que cubre el área: un color por escena. (b) Imagen recortada y filtrada:
+      <span style="background:#ff8c00"></span>nube caliente<span style="background:#00c8e6"></span>nube fría<span style="background:#fadc28"></span>ambiguo<span style="background:#aaa"></span>nulo · color real = dato válido.</div>
+    <div class="row mb-2"><div class="col-md-4"><label class="form-label small" for="rf-sets-sat">Ver conjuntos de</label>
+      <select class="form-select form-select-sm" id="rf-sets-sat"><option value="">Todos los satélites</option><option value="landsat7">Landsat 7</option><option value="modis">MODIS</option></select></div></div>
+    <div id="rf-sets" class="row g-3"></div>
+    <div class="app-pager" id="rf-sets-pager"></div>
+  </div>
+</div>
+
+<div class="card app-card"><div class="card-header"><i class="fa-solid fa-file-csv me-2"></i>Exportar reflectancia promedio por punto</div>
+  <div class="card-body">
+    <form id="form-rf-export" class="row g-3 align-items-end" novalidate>
+      <div class="col-md-4"><label class="form-label" for="rf-ex-sat">Satélite</label>
+        <select class="form-select" id="rf-ex-sat"><option value="landsat7">Landsat 7</option><option value="modis">MODIS</option></select></div>
+      <div class="col-md-3"><label class="form-label" for="rf-ex-from">Desde</label><input class="form-control" type="date" id="rf-ex-from"></div>
+      <div class="col-md-3"><label class="form-label" for="rf-ex-to">Hasta</label><input class="form-control" type="date" id="rf-ex-to"></div>
+      <div class="col-md-2"><button class="btn btn-outline-dark w-100" type="submit"><i class="fa-solid fa-download me-1"></i>CSV</button></div>
+      <div class="col-12 small text-muted">Columnas x, y (EPSG:3857), band1–band7 y n_datos de los puntos de la malla de {{ res_m|int }} m. <span id="rf-ex-note"></span></div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.RF = {{ {'scenes': scenes, 'jobs': jobs, 'jobs_meta': jobs_meta, 'pg': pg, 'sets': sets, 'sets_meta': sets_meta}|tojson }};
+</script>
+<script src="{{ asset('js/page_reflectancia.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageReflectancia.init());</script>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% from "_macros.html" import job_progress, task_badge, fullscreen_button %}
+{% block title %}Pipeline · {{ project.name }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ asset('vendor/litegraph/litegraph.css') }}">{% endblock %}
+{% block crumb_tail %}<li class="breadcrumb-item active" aria-current="page">Pipeline</li>{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-diagram-project me-2"></i>Pipeline gráfico</h1>
+<div class="text-muted small mb-2">{{ project.name }} {{ task_badge(project) }}</div>
+<div id="pipeline-page" data-pid="{{ project.id }}" data-task="{{ project.task_type }}">
+  <div id="pl-editor">
+  <div class="pipeline-toolbar d-flex flex-wrap gap-2 mb-2" id="pl-toolbar" role="toolbar" aria-label="Acciones del pipeline">
+    <button type="button" class="btn btn-sm btn-outline-dark" id="pl-validate"><i class="fa-solid fa-circle-check me-1"></i>Validar</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" id="pl-save"><i class="fa-solid fa-floppy-disk me-1"></i>Guardar</button>
+    <button type="button" class="btn btn-sm btn-unir" id="pl-run"><i class="fa-solid fa-play me-1"></i>Ejecutar</button>
+    <button type="button" class="btn btn-sm btn-outline-danger" id="pl-cancel" disabled><i class="fa-solid fa-ban me-1"></i>Cancelar</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" id="pl-template"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Generar desde formularios</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" id="pl-arrange"><i class="fa-solid fa-border-all me-1"></i>Ordenar</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" id="pl-fit"><i class="fa-solid fa-expand me-1"></i>Ajustar vista</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="pl-discard"><i class="fa-solid fa-trash me-1"></i>Descartar guardado</button>
+    <span class="badge text-bg-warning align-self-center" id="pl-dirty" hidden>Sin guardar</span>
+    <span class="small text-muted align-self-center" id="pl-version"></span>
+    <span class="ms-auto">{{ fullscreen_button('pl-editor') }}</span>
+  </div>
+  <div class="pipeline-layout">
+    <nav id="pl-palette" class="pl-palette" aria-label="Paleta de herramientas y nodos">
+      <div class="pl-tools" role="toolbar" aria-label="Herramientas" aria-orientation="vertical">
+        <button type="button" class="pl-tool is-active" data-tool="select" aria-pressed="true" aria-label="Seleccionar (V)" title="Seleccionar (V)"><i class="fa-solid fa-arrow-pointer" aria-hidden="true"></i></button>
+        <button type="button" class="pl-tool" data-tool="hand" aria-pressed="false" aria-label="Mano (H)" title="Mano (H)"><i class="fa-solid fa-hand" aria-hidden="true"></i></button>
+        <button type="button" class="pl-tool" data-tool="cut" aria-pressed="false" aria-label="Desconectar (X)" title="Desconectar (X)"><i class="fa-solid fa-link-slash" aria-hidden="true"></i></button>
+        <button type="button" class="pl-tool" data-tool="connect" aria-pressed="false" aria-label="Conectar: clic en el origen y luego en el destino (Esc cancela)" title="Conectar: clic en el origen y luego en el destino (Esc cancela)"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i></button>
+      </div>
+      <div class="pl-palette-groups" id="pl-palette-groups"></div>
+      <div class="pl-view" role="toolbar" aria-label="Vista">
+        <button type="button" class="pl-tool" id="pl-zoom-in" aria-label="Acercar (+)" title="Acercar (+)"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+        <button type="button" class="pl-tool" id="pl-zoom-out" aria-label="Alejar (-)" title="Alejar (-)"><i class="fa-solid fa-minus" aria-hidden="true"></i></button>
+      </div>
+    </nav>
+    <div class="pipeline-canvas-wrap" id="pl-canvas-wrap" role="application" aria-label="Editor gráfico del pipeline">
+      <canvas id="pl-canvas" tabindex="0"></canvas></div>
+    <aside class="pipeline-side" aria-label="Panel lateral">
+      <section><h2 class="h6">Propiedades</h2><div id="pl-props" class="pl-props" aria-live="polite"><span class="text-muted small">Seleccione un nodo (clic o doble clic).</span></div></section>
+      <section><h2 class="h6">Validación</h2><div id="pl-errors" role="alert"><ul class="list-unstyled small mb-0" id="pl-error-list"></ul></div></section>
+      <section>{{ job_progress(0) }}</section>
+    </aside>
+  </div>
+</div>
+  <div class="modal fade" id="pl-conflict-modal" tabindex="-1" aria-labelledby="pl-conflict-title" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title h5" id="pl-conflict-title">El grafo cambió en otra sesión</h2></div>
+    <div class="modal-body">Otra persona (u otra pestaña) guardó una versión más reciente. Puede recargar la versión guardada o sobrescribirla con la suya.</div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-dark" id="pl-conflict-reload">Recargar</button>
+      <button type="button" class="btn btn-danger" id="pl-conflict-force">Sobrescribir</button></div></div></div></div>
+  <div class="modal fade" id="pl-run-modal" tabindex="-1" aria-labelledby="pl-run-title" aria-hidden="true"><div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title h5" id="pl-run-title">Ejecutar el pipeline</h2></div>
+    <div class="modal-body" id="pl-run-text"></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cancelar</button>
+      <button type="button" class="btn btn-unir" id="pl-run-confirm">Ejecutar</button></div></div></div></div>
+  <div class="modal fade" id="pl-results-modal" tabindex="-1" aria-labelledby="pl-results-title" aria-hidden="true"><div class="modal-dialog modal-xl"><div class="modal-content">
+    <div class="modal-header"><h2 class="modal-title h5" id="pl-results-title">Resultados</h2></div>
+    <div class="modal-body" id="pl-results-body"></div>
+    <div class="modal-footer"><button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Cerrar</button></div></div></div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('vendor/litegraph/litegraph.js') }}"></script>
+<script src="{{ asset('js/pipeline_nodes.js') }}"></script>
+<script src="{{ asset('js/page_pipeline.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PagePipeline.init());</script>
+{% endblock %}

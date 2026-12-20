@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% from "_macros.html" import task_badge %}
+{% block title %}Kernels · {{ project.name }}{% endblock %}
+{% block crumb_tail %}<li class="breadcrumb-item active" aria-current="page">Kernels</li>{% endblock %}
+{% block head %}
+<style>
+  .kn-node { border: 1px solid var(--line-strong); border-radius: 4px; padding: .5rem .6rem; background: #fff; }
+  .kn-node.is-op { background: var(--bg-alt); }
+  .kn-node .form-label { font-size: .75rem; margin-bottom: 0; }
+  .kn-kids { margin: .5rem 0 0 .6rem; display: grid; gap: .5rem; }
+  .kn-formula { font-family: var(--font-serif); font-size: 1.05rem; overflow-wrap: anywhere; }
+  .kn-chart { min-height: 320px; }
+  .kn-math { font-family: var(--font-serif); }
+  #kn-verdict { border: 1px solid var(--line); border-radius: 4px; }
+  #kn-verdict.ok { background: var(--ok-50); border-color: var(--ok-bd); color: var(--ok-tx); }
+  #kn-verdict.warn { background: var(--warn-50); border-color: var(--warn-bd); color: var(--warn-tx); }
+  #kn-verdict.bad { background: var(--err-50); border-color: var(--err-bd); color: var(--err-tx); }
+</style>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-diagram-project me-2"></i>Kernels y condiciones KKT</h1>
+<div class="text-muted small mb-3">{{ project.name }} {{ task_badge(project) }} · Componga un kernel, compruebe si es válido y vea cómo resuelve la SVM con él.</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-shapes me-2"></i>Componer</div>
+      <div class="card-body">
+        <div class="mb-2"><label class="form-label" for="kn-preset">Partir de</label>
+          <select class="form-select form-select-sm" id="kn-preset"></select></div>
+        <div id="kn-tree"></div>
+        <div class="mt-3"><span class="small text-muted">K(x, y) =</span> <span class="kn-formula" id="kn-formula"></span></div>
+        <form id="kn-save" class="d-flex gap-2 align-items-end mt-3">
+          <div class="flex-grow-1"><label class="form-label" for="kn-name">Nombre</label><input class="form-control form-control-sm" id="kn-name" maxlength="60" placeholder="Por ejemplo: RBF + lineal"></div>
+          <button class="btn btn-sm btn-outline-dark" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Guardar</button>
+        </form>
+        <div id="kn-specs" class="mt-2"></div>
+      </div></div>
+    <div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-sliders me-2"></i>Datos y SVM</div>
+      <div class="card-body row g-2">
+        <div class="col-12"><label class="form-label" for="kn-data">Datos</label>
+          <select class="form-select form-select-sm" id="kn-data">
+            {% for k, (t, lab) in examples.items() %}<option value="{{ k }}">{{ lab }}</option>{% endfor %}
+            <option value="proyecto" {{ 'disabled' if not has_prep }}>Datos del proyecto{{ ' (cree antes una preparación)' if not has_prep }}</option>
+          </select></div>
+        <div class="col-12 d-none" id="kn-class-box"><label class="form-label" for="kn-class">Clase que se separa del resto</label>
+          <select class="form-select form-select-sm" id="kn-class">{% for c in classes %}<option value="{{ loop.index0 }}">{{ c }}</option>{% endfor %}</select></div>
+        <div class="col-sm-6"><label class="form-label" for="kn-C">C: <span id="kn-C-val">10</span></label>
+          <input class="form-range" type="range" id="kn-C" min="-2" max="4" step="0.25" value="1"></div>
+        <div class="col-sm-6" id="kn-eps-box"><label class="form-label" for="kn-eps">ε: <span id="kn-eps-val">0,1</span></label>
+          <input class="form-range" type="range" id="kn-eps" min="0" max="1" step="0.02" value="0.1"></div>
+        <div class="col-12 small text-muted" id="kn-note"></div>
+      </div></div>
+  </div>
+  <div class="col-lg-7">
+    <div id="kn-error" class="alert alert-danger d-none" role="alert"></div>
+    <div class="p-3 mb-3" id="kn-verdict" role="status"></div>
+    <div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-chart-line me-2"></i>Solución de la SVM</div>
+      <div class="card-body"><div class="kn-chart" id="kn-fit"></div><div id="kn-groups" class="small"></div></div></div>
+  </div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-scale-balanced me-2"></i>Condiciones KKT</div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-lg-5 small" id="kn-theory"></div>
+      <div class="col-lg-7 table-responsive"><table class="table table-sm align-middle" id="kn-conds">
+        <thead><tr><th>Condición</th><th>Qué exige</th><th class="text-end">Violación máxima</th><th class="text-end">Tolerancia</th><th></th></tr></thead><tbody></tbody></table>
+        <div id="kn-gap" class="small"></div></div>
+      <div class="col-lg-6"><div class="kn-chart" id="kn-mult"></div></div>
+      <div class="col-lg-6"><div class="kn-chart" id="kn-path"></div></div>
+    </div>
+  </div></div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-table-cells me-2"></i>Condición de Mercer</div>
+  <div class="card-body"><div class="row g-3">
+    <div class="col-lg-4 small"><p>Un kernel es válido si su matriz de Gram es simétrica y no tiene valores propios negativos con ningún conjunto de datos.</p>
+      <ul id="kn-why" class="ps-3"></ul><div id="kn-num"></div></div>
+    <div class="col-lg-4"><div class="kn-chart" id="kn-spec"></div></div>
+    <div class="col-lg-4"><div class="kn-chart" id="kn-gram"></div></div>
+  </div></div></div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-book me-2"></i>Catálogo</div>
+  <div class="card-body table-responsive"><table class="table table-sm align-middle" id="kn-catalog">
+    <thead><tr><th>Kernel</th><th>Fórmula</th><th>Semidefinido positivo si…</th><th></th></tr></thead>
+    <tbody>{% for label, items in groups %}<tr><th colspan="4" class="bg-light">{{ label }}</th></tr>
+      {% for k, name, f, cond in items %}<tr><td>{{ name }} <code class="small">{{ k }}</code></td><td class="kn-math">{{ f }}</td><td class="small">{{ cond }}</td>
+        <td class="text-end"><button type="button" class="btn btn-sm btn-outline-dark" data-use="{{ k }}">Probar</button></td></tr>{% endfor %}{% endfor %}</tbody></table></div></div>
+{% endblock %}
+{% block scripts %}
+<script>window.KERNEL_LAB = {{ client|tojson }};</script>
+<script src="{{ asset('js/page_kernels.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageKernels.init());</script>
+{% endblock %}

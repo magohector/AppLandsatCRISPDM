@@ -1,0 +1,235 @@
+{
+ "perfil": {
+  "pg": {
+   "effective_cache_size": "5242888kB",
+   "maintenance_work_mem": "65536kB",
+   "max_connections": "100",
+   "max_parallel_workers": "8",
+   "max_parallel_workers_per_gather": "2",
+   "max_worker_processes": "8",
+   "reserved_connections": "0",
+   "server_version": "18.4",
+   "shared_buffers": "163848kB",
+   "superuser_reserved_connections": "3",
+   "work_mem": "4096kB"
+  },
+  "conexiones_activas": 2,
+  "nucleos_logicos": 6,
+  "ram_gb": 7.7,
+  "host": "localhost:55432",
+  "max_procesos": 93
+ },
+ "n": 1907712,
+ "secuencial": [
+  8.264210299996193,
+  3.8446551999950316,
+  4.356271600001492
+ ],
+ "medidas": [
+  {
+   "procesos": 1,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 3.4209527000202797,
+   "procesos_pg": 1
+  },
+  {
+   "procesos": 2,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.960971900000004,
+   "procesos_pg": 2
+  },
+  {
+   "procesos": 3,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.769860400003381,
+   "procesos_pg": 3
+  },
+  {
+   "procesos": 4,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 2.2328376000223216,
+   "procesos_pg": 4
+  },
+  {
+   "procesos": 6,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 2.6413586999988183,
+   "procesos_pg": 6
+  },
+  {
+   "procesos": 8,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 2.465453900018474,
+   "procesos_pg": 8
+  },
+  {
+   "procesos": 12,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 2.590431000018725,
+   "procesos_pg": 12
+  },
+  {
+   "procesos": 12,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 2.5560842000122648,
+   "procesos_pg": 12
+  },
+  {
+   "procesos": 8,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 2.9246027000190224,
+   "procesos_pg": 8
+  },
+  {
+   "procesos": 6,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 2.5674684999976307,
+   "procesos_pg": 6
+  },
+  {
+   "procesos": 4,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 2.778606799984118,
+   "procesos_pg": 4
+  },
+  {
+   "procesos": 3,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 2.056729700008873,
+   "procesos_pg": 3
+  },
+  {
+   "procesos": 2,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 2.6815444999956526,
+   "procesos_pg": 2
+  },
+  {
+   "procesos": 1,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 3.9901470000040717,
+   "procesos_pg": 1
+  },
+  {
+   "procesos": 1,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 3.125854000012623,
+   "procesos_pg": 1
+  },
+  {
+   "procesos": 2,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 3.1471256999939214,
+   "procesos_pg": 2
+  },
+  {
+   "procesos": 3,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.939783100009663,
+   "procesos_pg": 3
+  },
+  {
+   "procesos": 4,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.7491334000078496,
+   "procesos_pg": 4
+  },
+  {
+   "procesos": 6,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.9047814999939874,
+   "procesos_pg": 6
+  },
+  {
+   "procesos": 8,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.9676548999850638,
+   "procesos_pg": 8
+  },
+  {
+   "procesos": 12,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 2.103065900009824,
+   "procesos_pg": 12
+  }
+ ],
+ "resumen": [
+  {
+   "procesos": 1,
+   "mediana": 3.4209527000202797,
+   "minimo": 3.125854000012623,
+   "repeticiones": 3,
+   "aceleracion": 1.0,
+   "eficiencia": 1.0
+  },
+  {
+   "procesos": 2,
+   "mediana": 2.6815444999956526,
+   "minimo": 1.960971900000004,
+   "repeticiones": 3,
+   "aceleracion": 1.2757396716801925,
+   "eficiencia": 0.6378698358400963
+  },
+  {
+   "procesos": 3,
+   "mediana": 1.939783100009663,
+   "minimo": 1.769860400003381,
+   "repeticiones": 3,
+   "aceleracion": 1.7635748553553428,
+   "eficiencia": 0.5878582851184476
+  },
+  {
+   "procesos": 4,
+   "mediana": 2.2328376000223216,
+   "minimo": 1.7491334000078496,
+   "repeticiones": 3,
+   "aceleracion": 1.5321099483393152,
+   "eficiencia": 0.3830274870848288
+  },
+  {
+   "procesos": 6,
+   "mediana": 2.5674684999976307,
+   "minimo": 1.9047814999939874,
+   "repeticiones": 3,
+   "aceleracion": 1.3324224620568612,
+   "eficiencia": 0.2220704103428102
+  },
+  {
+   "procesos": 8,
+   "mediana": 2.465453900018474,
+   "minimo": 1.9676548999850638,
+   "repeticiones": 3,
+   "aceleracion": 1.3875549244683285,
+   "eficiencia": 0.17344436555854106
+  },
+  {
+   "procesos": 12,
+   "mediana": 2.5560842000122648,
+   "minimo": 2.103065900009824,
+   "repeticiones": 3,
+   "aceleracion": 1.3383568115650748,
+   "eficiencia": 0.11152973429708957
+  }
+ ]
+}

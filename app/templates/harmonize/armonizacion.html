@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% from "_macros.html" import task_badge %}
+{% block title %}Armonización · {{ project.name }}{% endblock %}
+{% block crumb_tail %}<li class="breadcrumb-item active" aria-current="page">Armonización</li>{% endblock %}
+{% block head %}
+<style>
+  .hz-chart { min-height: 340px; }
+  #hz-verdict { font-size: .95rem; }
+</style>
+{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-object-group me-2"></i>Armonización de satélites</h1>
+<div class="text-muted small mb-3">{{ project.name }} {{ task_badge(project) }} · Sprint 10: reúne en un solo dataset las características de las imágenes de dos satélites.</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-circle-info me-2"></i>Método</div>
+  <div class="card-body small" id="hz-method">
+    <ol class="mb-2">
+      <li><strong>Malla común.</strong> De cada escena se descartan las nubes y los píxeles despejados se promedian en celdas del tamaño del píxel más grueso (por ejemplo, Landsat de 30 m en el píxel de 500 m de MODIS). Con varias escenas, cada celda toma la media de las despejadas.</li>
+      <li><strong>Ajuste por banda.</strong> En las celdas que ven ambos satélites se ajusta una recta por banda: referencia = ganancia × otro + desplazamiento. Las bandas se emparejan por región del espectro, no por número: la banda 1 es azul en Landsat 7 y roja en MODIS.</li>
+      <li><strong>Validación.</strong> Se reservan bloques de celdas que no participan en el ajuste y en ellas se comparan el error y el sesgo, antes y después. Una banda solo se ajusta si el error baja.</li>
+      <li><strong>Unión.</strong> Cada celda reúne las bandas de los dos satélites en columnas propias (<code>landsat7_band1</code>, <code>modis_band1</code>…). También se pueden fundir en una sola serie de bandas. El dataset nuevo queda activo.</li>
+    </ol>
+    <div class="text-muted">Adaptado de HLS de NASA (Claverie et al., 2018). No incluye la corrección BRDF por ángulos de observación e iluminación.</div>
+  </div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-play me-2"></i>Nueva armonización</div>
+  <div class="card-body">
+    <form id="hz-form" class="row g-2 align-items-end">
+      <div class="col-12"><div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="hz-source" id="hz-src-img" value="imagenes" checked><label class="form-check-label" for="hz-src-img">Imágenes satelitales descargadas</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="hz-source" id="hz-src-ds" value="datasets"><label class="form-check-label" for="hz-src-ds">Dos datasets del proyecto</label></div></div>
+      <div class="col-12 text-muted small d-none" id="hz-need"></div>
+      <div class="col-md-6 hz-img"><label class="form-label" for="hz-iref">Satélite de referencia (no cambia de escala)</label><select class="form-select" id="hz-iref"></select></div>
+      <div class="col-md-6 hz-img"><label class="form-label" for="hz-iother">Satélite que se ajusta</label><select class="form-select" id="hz-iother"></select></div>
+      <div class="col-md-3 hz-img"><label class="form-label" for="hz-from">Desde (vacío = todas)</label><input class="form-control" type="date" id="hz-from"></div>
+      <div class="col-md-3 hz-img"><label class="form-label" for="hz-to">Hasta</label><input class="form-control" type="date" id="hz-to"></div>
+      <div class="col-md-6 hz-img"><label class="form-label" for="hz-target">Variable objetivo (opcional)</label><select class="form-select" id="hz-target"></select></div>
+      <div class="col-md-8 hz-ds d-none"><label class="form-label" for="hz-ref">Dataset de referencia (no cambia de escala)</label><select class="form-select" id="hz-ref"></select></div>
+      <div class="col-md-4 hz-ds d-none"><label class="form-label" for="hz-sref">Satélite de la referencia</label>
+        <select class="form-select" id="hz-sref"><option value="">Elija…</option>{% for k, v in sensors.items() %}<option value="{{ k }}">{{ v.label }}</option>{% endfor %}</select></div>
+      <div class="col-md-8 hz-ds d-none"><label class="form-label" for="hz-other">Dataset que se ajusta a la referencia</label><select class="form-select" id="hz-other"></select></div>
+      <div class="col-md-4 hz-ds d-none"><label class="form-label" for="hz-sother">Satélite del dataset que se ajusta</label>
+        <select class="form-select" id="hz-sother"><option value="">Elija…</option>{% for k, v in sensors.items() %}<option value="{{ k }}">{{ v.label }}</option>{% endfor %}</select></div>
+      <div class="col-md-4"><label class="form-label" for="hz-combine">Características del resultado</label>
+        <select class="form-select" id="hz-combine"><option value="conjunto">Todas las bandas de los dos satélites</option><option value="promedio">Solo las comunes: promedio de los dos</option><option value="referencia">Solo las comunes: manda la referencia</option></select></div>
+      <div class="col-md-4"><label class="form-label" for="hz-scope">Celdas del resultado</label>
+        <select class="form-select" id="hz-scope"><option value="comunes">Solo las que ven ambos satélites</option><option value="todas">Todas las que tengan dato en alguno</option></select></div>
+      <div class="col-md-2"><button class="btn btn-unir w-100" type="submit" id="hz-run"><i class="fa-solid fa-object-group me-1"></i>Armonizar</button></div>
+      <div class="col-12"><details><summary class="small">Opciones avanzadas</summary>
+        <div class="row g-2 align-items-end mt-1">
+          <div class="col-md-2"><label class="form-label" for="hz-cell">Celda en m (0 = automática)</label><input class="form-control" type="number" step="any" min="0" id="hz-cell" value="0"></div>
+          <div class="col-md-2"><label class="form-label" for="hz-cover" title="Parte mínima de la celda que debe tener píxeles despejados">Cobertura mínima (%)</label><input class="form-control" type="number" min="0" max="100" id="hz-cover" value="50"></div>
+          <div class="col-md-2"><label class="form-label" for="hz-holdout">Reserva para validar (%)</label><input class="form-control" type="number" min="10" max="50" id="hz-holdout" value="30"></div>
+          <div class="col-md-2"><label class="form-label" for="hz-block" title="0 = celdas sueltas al azar">Bloque de validación (km)</label><input class="form-control" type="number" step="any" min="0" max="200" id="hz-block" value="20"></div>
+          <div class="col-md-2"><label class="form-label" for="hz-seed">Semilla</label><input class="form-control" type="number" min="0" id="hz-seed" value="2025"></div>
+          <div class="col-md-12"><div class="form-check"><input class="form-check-input" type="checkbox" id="hz-extra"><label class="form-check-label" for="hz-extra">Al fundir las bandas, conservar las de la referencia sin equivalente (por ejemplo, la térmica de Landsat)</label></div></div>
+        </div></details></div>
+    </form>
+  </div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-list-check me-2"></i>Armonizaciones</div>
+  <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead><tr><th>#</th><th>Dataset nuevo</th><th>Estado</th><th>Avance</th><th>Detalle</th><th></th></tr></thead>
+    <tbody id="hz-jobs"></tbody></table></div>
+  <div class="app-pager px-3 pb-2" id="hz-jobs-pager"></div>
+</div>
+
+<div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-chart-column me-2"></i>Resultados <span id="hz-title" class="text-muted small ms-2"></span></div>
+  <div class="card-body">
+    <div class="text-muted small" id="hz-empty">Ejecute una armonización o abra una terminada.</div>
+    <div id="hz-body" class="d-none">
+      <div class="alert py-2" id="hz-verdict"></div>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <a class="btn btn-unir" href="{{ url_for('prep.page', pid=project.id) }}"><i class="fa-solid fa-arrow-right me-1"></i>Ir a Preparación</a>
+        <a class="btn btn-outline-dark" id="hz-dl-ds" href="#"><i class="fa-solid fa-download me-1"></i>Dataset unido (CSV)</a>
+        <a class="btn btn-outline-dark" id="hz-dl-cells" href="#"><i class="fa-solid fa-download me-1"></i>Celdas con el detalle (CSV)</a>
+      </div>
+      <h2 class="h6">Ajuste por banda y validación en celdas no usadas para ajustar (reflectancia 0–1)</h2>
+      <div class="table-responsive mb-3"><table class="table table-sm small mb-0" id="hz-table">
+        <thead><tr><th>Banda</th><th>Referencia ↔ otro</th><th class="text-end">Ganancia</th><th class="text-end">Desplaz.</th><th class="text-end">Sesgo antes</th><th class="text-end">Sesgo después</th>
+          <th class="text-end">RMSE antes</th><th class="text-end">RMSE después</th><th class="text-end" title="R² respecto a la recta 1:1 en validación. Cerca de 0 equivale a predecir la media">R² después</th><th class="text-end">r</th><th>Lectura</th></tr></thead><tbody></tbody></table></div>
+      <div class="row g-3">
+        <div class="col-lg-6"><div id="hz-chart-rmse" class="hz-chart"></div></div>
+        <div class="col-lg-6"><div id="hz-chart-bias" class="hz-chart"></div></div>
+      </div>
+      <div class="row g-2 mt-2"><div class="col-md-4"><label class="form-label" for="hz-band">Banda para el gráfico de dispersión</label><select class="form-select" id="hz-band"></select></div></div>
+      <div class="row g-3 mt-0">
+        <div class="col-lg-6"><div id="hz-chart-scatter" class="hz-chart"></div></div>
+        <div class="col-lg-6"><div id="hz-chart-map" class="hz-chart"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.HZ = {{ {'datasets': datasets, 'images': images, 'has_shape': has_shape, 'jobs': jobs, 'jobs_meta': jobs_meta, 'last_done': last_done, 'jobs_running': jobs_running, 'jobs_queued': jobs_queued}|tojson }};
+</script>
+<script src="{{ asset('js/page_armonizacion.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageArmonizacion.init());</script>
+{% endblock %}

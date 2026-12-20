@@ -1,0 +1,29 @@
+<div class="predict-panel mt-2" id="pp-panel">
+  <div class="small fw-semibold mb-2"><i class="fa-solid fa-crosshairs me-1"></i>Predicción en un punto</div>
+  <div class="row g-2 mb-2">
+    <div class="col-6"><label class="form-label small mb-0" for="pp-lat">Latitud</label><input class="form-control form-control-sm" id="pp-lat" inputmode="decimal" placeholder="Clic en el mapa"></div>
+    <div class="col-6"><label class="form-label small mb-0" for="pp-lon">Longitud</label><input class="form-control form-control-sm" id="pp-lon" inputmode="decimal" placeholder="Clic en el mapa"></div>
+  </div>
+  <form id="pp-form" class="mb-2" onsubmit="return false"></form>
+  <div class="d-flex gap-1 flex-wrap mb-2">
+    <button type="button" class="btn btn-sm btn-cta" id="pp-submit"><i class="fa-solid fa-wand-magic-sparkles me-1"></i>Predecir</button>
+    <button type="button" class="btn btn-sm btn-outline-dark" id="pp-clear"><i class="fa-solid fa-eraser me-1"></i>Limpiar</button>
+  </div>
+  <div id="pp-result"></div>
+  <details class="mt-2">
+    <summary class="small fw-semibold">Lote en CSV</summary>
+    <p class="hint small text-muted mb-1">Columnas <code>lat</code>, <code>lon</code> y una columna por variable del modelo.</p>
+    <input type="file" class="form-control form-control-sm mb-2" accept=".csv,text/csv" id="pp-csv-file">
+    <div class="d-flex gap-1 flex-wrap">
+      <button type="button" class="btn btn-sm btn-outline-dark" id="pp-template"><i class="fa-solid fa-file-csv me-1"></i>Plantilla</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="pp-csv-run"><i class="fa-solid fa-play me-1"></i>Procesar</button>
+      <button type="button" class="btn btn-sm btn-outline-dark" id="pp-download" disabled><i class="fa-solid fa-download me-1"></i>Descargar CSV</button>
+    </div>
+  </details>
+  <div class="table-responsive mt-2">
+    <table class="table table-sm" id="pp-table">
+      <thead><tr><th>#</th><th>Lat</th><th>Lon</th><th>Predicción</th><th>Capa</th><th>Diferencia / concordancia</th><th>Avisos</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</div>

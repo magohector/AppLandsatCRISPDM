@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stepper, form_csrf, pipeline_notice %}
+{% block title %}Preparación · {{ project.name }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-filter me-2"></i>Preparación de los datos</h1>
+<div class="text-muted small mb-2">{{ project.name }}</div>
+{{ stepper(project) }}
+{{ pipeline_notice(project, pipeline_saved) }}
+
+{% if not dataset or not dataset.mapping or not dataset.mapping.confirmed %}
+  <div class="alert alert-warning">Confirme primero el mapeo del dataset en la fase <a href="{{ url_for('data.page', pid=project.id) }}">Entendimiento de los datos</a>.</div>
+{% else %}
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card app-card"><div class="card-header"><i class="fa-solid fa-sliders me-2"></i>Configurar preparación</div>
+      <div class="card-body">
+        <form id="form-prep">
+          {{ form_csrf() }}
+          <label class="form-label fw-semibold">Variables predictoras (objetivo: <code>{{ target }}</code>)</label>
+          <div class="mb-3" id="prep-features">
+            {% for g in feature_groups %}{% if g.key != 'objetivo' %}
+            {% set gcols = g.cols|reject('equalto', target)|list %}
+            <div class="mb-2">
+              <label class="chip fw-semibold"><input data-help="feature_cols" type="checkbox" data-group-toggle="{{ g.key }}" {{ 'checked' if (not active_prep) or (gcols|select('in', active_prep.feature_cols)|list|length == gcols|length) }}> {{ g.label }} (seleccionar todo)</label>
+              <div class="d-flex flex-wrap gap-2 mt-1 ms-3">
+                {% for f in g.cols %}{% if f != target %}<label class="chip"><input type="checkbox" name="feature_cols" data-group="{{ g.key }}" value="{{ f }}" {{ 'checked' if (not active_prep) or (f in active_prep.feature_cols) }}> {{ f }}</label>{% endif %}{% endfor %}
+              </div>
+            </div>
+            {% endif %}{% endfor %}
+            {% if not groups_confirmed %}<div class="alert alert-info small">Grupos sin confirmar: confirme el mapeo en <a href="{{ url_for('data.page', pid=project.id) }}">Datos</a>.</div>{% endif %}
+          </div>
+          <div class="row g-3">
+            <div class="col-md-4"><label class="form-label" for="p-null">Valores nulos</label>
+              <select class="form-select" id="p-null" name="null_strategy">{% for o in null_opts %}<option value="{{ o }}" {{ 'selected' if o == (active_prep.null_strategy if active_prep else 'drop') }}>{{ {'drop':'Eliminar fila','mean':'Imputar media','median':'Imputar mediana'}[o] }}</option>{% endfor %}</select></div>
+            <div class="col-md-4"><label class="form-label" for="p-out">Outliers</label>
+              <select class="form-select" id="p-out" name="outlier_strategy">{% for o in outlier_opts %}<option value="{{ o }}" {{ 'selected' if o == (active_prep.outlier_strategy if active_prep else 'none') }}>{{ {'none':'Ninguno','iqr':'IQR (k = 1,5)','zscore':'z-score (> 3)'}[o] }}</option>{% endfor %}</select></div>
+            <div class="col-md-4"><label class="form-label" for="p-scaler">Escalador por defecto</label>
+              <select class="form-select" id="p-scaler" name="scaler_name">{% for o in scaler_opts %}<option value="{{ o }}" {{ 'selected' if o == (active_prep.scaler_name if active_prep else 'minmax') }}>{{ {'none':'Ninguno','standard':'StandardScaler','minmax':'MinMaxScaler','normalizer':'Normalizer'}[o] }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label" for="p-test">Proporción de prueba</label>
+              <input class="form-control" type="number" step="0.05" min="0.05" max="0.5" id="p-test" name="test_size" value="{{ active_prep.test_size if active_prep else 0.2 }}"></div>
+            <div class="col-md-6"><label class="form-label" for="p-seed">Semilla</label>
+              <input class="form-control" type="number" id="p-seed" name="random_state" value="{{ active_prep.random_state if active_prep else 2025 }}"></div>
+          </div>
+          <p class="small text-muted mt-3 mb-2">El escalador no se aplica aquí: se guarda como valor por defecto del modelado y se ajusta solo con el entrenamiento para evitar fuga de datos.</p>
+          <button class="btn btn-unir" type="submit"><i class="fa-solid fa-play me-1"></i>Preparar datos</button>
+        </form>
+        <div id="prep-result" class="mt-3"></div>
+      </div></div>
+    {% if task == 'clasificacion' %}{% include "prep/_discretize.html" %}{% endif %}
+  </div>
+  <div class="col-lg-5">
+    <div class="card app-card"><div class="card-header"><i class="fa-solid fa-clock-rotate-left me-2"></i>Versiones</div>
+      <div class="card-body table-responsive">
+        <table class="table table-sm align-middle">
+          <thead><tr><th>v</th><th>Filas</th><th>Train / Test</th><th>Activa</th><th></th></tr></thead>
+          <tbody>
+          {% for v in versions %}
+            <tr><td>{{ v.version }}</td><td>{{ v.n_rows_before }} → {{ v.n_rows_after }}</td><td>{{ v.n_train }} / {{ v.n_test }}</td>
+              <td>{% if v.is_active %}<span class="badge bg-success">activa</span>{% endif %}</td>
+              <td>{% if not v.is_active %}<button class="btn btn-sm btn-outline-dark" data-activate="{{ v.id }}">Activar</button>{% endif %}</td></tr>
+          {% else %}
+            <tr><td colspan="5" class="text-muted small">Aún no hay preparaciones.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div></div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('js/page_preparacion.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PagePreparacion.init());</script>
+{% endblock %}

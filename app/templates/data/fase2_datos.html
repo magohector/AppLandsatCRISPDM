@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stepper, job_progress, map_box, form_csrf, point_style_control, fullscreen_button %}
+{% block title %}Entendimiento de los datos · {{ project.name }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-database me-2"></i>Entendimiento de los datos</h1>
+<div class="text-muted small mb-2">{{ project.name }}</div>
+{{ stepper(project) }}
+
+<ul class="nav nav-tabs" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#t-csv" type="button">1. CSV</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-map" type="button">2. Mapeo</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-shape" type="button">3. Shape</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-grid" type="button">4. Malla</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-eda" type="button" id="tab-eda">5. EDA</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#t-mapa" type="button" id="tab-mapa">6. Mapa</button></li>
+</ul>
+
+<div class="tab-content pt-3" id="data-page" data-pid="{{ project.id }}">
+  <!-- CSV -->
+  <div class="tab-pane fade show active" id="t-csv">
+    <div class="card app-card mb-3"><div class="card-body">
+      <form id="form-csv" enctype="multipart/form-data">
+        {{ form_csrf() }}
+        <label class="form-label fw-semibold" for="csv-file">Archivo CSV (separador `,` o `;`, decimal `.`; máx. {{ max_csv_mb }} MB)</label>
+        <div class="dropzone p-3 mb-2">
+          <input class="form-control" type="file" id="csv-file" name="file" accept=".csv" required>
+        </div>
+        <button class="btn btn-unir" type="submit"><i class="fa-solid fa-upload me-1"></i>Subir CSV</button>
+      </form>
+    </div></div>
+    {% if dataset %}
+    <div class="card app-card"><div class="card-header"><i class="fa-solid fa-table me-2"></i>Vista previa: {{ dataset.filename }} ({{ dataset.n_rows }} filas, {{ dataset.n_cols }} columnas)</div>
+      <div class="card-body table-responsive"><table class="table table-sm table-striped small">
+        <thead><tr>{% for c in dataset.columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for r in dataset.preview %}<tr>{% for c in dataset.columns %}<td>{{ r.get(c, '') }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div></div>
+    {% endif %}
+  </div>
+
+  <!-- MAPEO -->
+  <div class="tab-pane fade" id="t-map">
+    {% if not dataset %}
+      <div class="alert alert-light border">Suba primero un CSV en la pestaña «CSV».</div>
+    {% else %}
+    <div class="card app-card"><div class="card-header"><i class="fa-solid fa-arrows-left-right-to-line me-2"></i>Mapeo de coordenadas y variables</div>
+      <div class="card-body">
+        {% if sel.names_inverted %}<div class="alert alert-warning"><i class="fa-solid fa-triangle-exclamation me-1"></i>Nombres invertidos detectados: revise que X sea el este (metros) y Y el norte.</div>{% endif %}
+        {% for w in (sel.warnings or []) %}<div class="alert alert-info small">{{ w }}</div>{% endfor %}
+        {% if sel.pct_inside is not none and sel.pct_inside < 0.9 %}<div class="alert alert-danger">Solo el {{ '%.0f' % (sel.pct_inside * 100) }} % de los puntos cae dentro del shape. Revise el SRS y las columnas.</div>{% endif %}
+        <form id="form-map" class="row g-3">
+          <div class="col-md-3"><label class="form-label" for="m-x">X / este</label>
+            <select class="form-select" id="m-x">{% for c in numeric %}<option value="{{ c }}" {{ 'selected' if c == sel.x_col }}>{{ c }}</option>{% endfor %}</select></div>
+          <div class="col-md-3"><label class="form-label" for="m-y">Y / norte</label>
+            <select class="form-select" id="m-y">{% for c in numeric %}<option value="{{ c }}" {{ 'selected' if c == sel.y_col }}>{{ c }}</option>{% endfor %}</select></div>
+          <div class="col-md-3"><label class="form-label" for="m-epsg">SRS de las coordenadas</label>
+            <select class="form-select" id="m-epsg"><option value="3857" {{ 'selected' if sel.epsg == 3857 }}>EPSG:3857 (metros)</option><option value="4326" {{ 'selected' if sel.epsg == 4326 }}>EPSG:4326 (grados)</option></select></div>
+          <div class="col-md-3"><label class="form-label" for="m-target">Variable objetivo</label>
+            <select class="form-select" id="m-target"><option value="">— ninguna (malla) —</option>{% for c in numeric %}<option value="{{ c }}" {{ 'selected' if c == sel.target_col }}>{{ c }}</option>{% endfor %}</select></div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Variables predictoras y grupo de columnas</label>
+            {% if not sel.groups_confirmed %}<div class="alert alert-info small py-2 mb-2"><i class="fa-solid fa-circle-info me-1"></i>Los grupos son una propuesta automática y están <strong>sin confirmar</strong>: revíselos y pulse «Confirmar mapeo».</div>{% endif %}
+            {% for w in (sel.group_warnings or []) %}<div class="alert alert-warning small py-2 mb-2"><i class="fa-solid fa-triangle-exclamation me-1"></i>{{ w }}</div>{% endfor %}
+            <table class="table table-sm align-middle" id="m-groups">
+              <thead><tr><th>Usar</th><th>Columna</th><th>Grupo</th><th>Rango observado</th></tr></thead>
+              <tbody>
+              {% for c in numeric %}
+                {% set g = (sel.groups or {}).get(c, 'otras') %}{% set rg = (sel.ranges or {}).get(c) %}
+                <tr data-col="{{ c }}" data-out01="{{ '1' if rg and (rg[0] < -0.01 or rg[1] > 1.01) else '0' }}">
+                  <td><input data-help="m-feat" class="form-check-input m-feat" type="checkbox" value="{{ c }}" {{ 'checked' if c in sel.feature_cols }}></td>
+                  <td><code>{{ c }}</code></td>
+                  <td><select data-help="m-group" class="form-select form-select-sm m-group" data-col="{{ c }}">
+                        {% for k, lab in [('reflectancia','Reflectancia (0–1)'),('termica','Térmica'),('otras','Otras')] %}<option value="{{ k }}" {{ 'selected' if g == k }}>{{ lab }}</option>{% endfor %}
+                      </select><span class="group-pill m-fixed" hidden></span>
+                      <div class="hint text-danger small m-hint" hidden>Valores fuera de [0, 1]: no parece reflectancia.</div></td>
+                  <td class="small text-muted">{{ ('%.4g – %.4g' % (rg[0], rg[1])) if rg else '—' }}</td>
+                </tr>
+              {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          <div class="col-12"><button class="btn btn-unir" type="submit" data-dataset-id="{{ dataset.id }}"><i class="fa-solid fa-check me-1"></i>Confirmar mapeo</button>
+            {% if sel.confirmed %}<span class="badge bg-success ms-2">Mapeo confirmado</span>{% endif %}</div>
+        </form>
+      </div></div>
+    {% endif %}
+  </div>
+
+  <!-- SHAPE -->
+  <div class="tab-pane fade" id="t-shape">
+    <div class="card app-card mb-3"><div class="card-body">
+      <form id="form-shape" enctype="multipart/form-data">
+        {{ form_csrf() }}
+        <label class="form-label fw-semibold" for="shape-files">Shapefile: un .zip o los archivos .shp, .shx, .dbf y .prj</label>
+        <input class="form-control mb-2" type="file" id="shape-files" name="files" multiple accept=".zip,.shp,.shx,.dbf,.prj,.cpg" required>
+        <label class="form-label" for="shape-epsg">EPSG (solo si falta el .prj)</label>
+        <input class="form-control w-auto mb-2" type="number" id="shape-epsg" name="epsg" placeholder="p. ej. 3857">
+        <button class="btn btn-unir" type="submit"><i class="fa-solid fa-upload me-1"></i>Subir shape</button>
+      </form>
+    </div></div>
+    {% if shape %}
+    <div class="card app-card"><div class="card-body small">
+      <strong>Activo:</strong> {{ shape.original_name }} · área <strong>{{ '%.1f' % shape.area_km2 }} km²</strong> ·
+      bbox 4326: {{ shape.bbox_4326|join(', ') }}
+    </div></div>
+    {% endif %}
+  </div>
+
+  <!-- MALLA -->
+  <div class="tab-pane fade" id="t-grid">
+    <div class="row g-3">
+      <div class="col-lg-6"><div class="card app-card"><div class="card-header"><i class="fa-solid fa-upload me-2"></i>Subir malla CSV</div><div class="card-body">
+        <form id="form-grid" enctype="multipart/form-data">
+          {{ form_csrf() }}
+          <input data-help="grid-file" class="form-control mb-2" type="file" name="file" accept=".csv" required>
+          <button class="btn btn-unir" type="submit">Subir malla</button>
+        </form>
+        <p class="small text-muted mt-2 mb-0">La malla se mapea con la autodetección; ejemplo: gridNarinio.csv.</p>
+      </div></div></div>
+      <div class="col-lg-6"><div class="card app-card"><div class="card-header"><i class="fa-solid fa-border-all me-2"></i>Generar malla dentro del shape</div><div class="card-body">
+        <form id="form-gen">
+          {{ form_csrf() }}
+          <label class="form-label" for="gen-res">Resolución (metros)</label>
+          <input class="form-control w-auto mb-2" type="number" id="gen-res" name="resolution_m" value="520" min="10" step="1">
+          <button class="btn btn-outline-dark" type="submit" {{ 'disabled' if not shape }}>Generar</button>
+          {% if not shape %}<div class="small text-muted mt-2">Requiere un shape activo.</div>{% endif %}
+        </form>
+      </div></div></div>
+    </div>
+    {% if grid %}
+    <div class="card app-card mt-3"><div class="card-body small">
+      <strong>Malla activa:</strong> {{ grid.filename }} ({{ grid.origin }}) · {{ grid.n_points }} puntos · nx={{ grid.nx }}, ny={{ grid.ny }} ·
+      dx≈{{ '%.2f' % grid.dx }} m, dy≈{{ '%.2f' % grid.dy }} m
+    </div></div>
+    {% endif %}
+  </div>
+
+  <!-- EDA -->
+  <div class="tab-pane fade" id="t-eda">
+    <div class="card app-card mb-3"><div class="card-header"><i class="fa-solid fa-table-list me-2"></i>Estadística descriptiva</div>
+      <div class="card-body table-responsive" id="eda-stats"><span class="text-muted small">Cargando…</span></div></div>
+    <div class="row g-3">
+      <div class="col-lg-6"><div class="card app-card"><div class="card-header d-flex justify-content-between align-items-center"><span>Histograma</span>
+        <select class="form-select form-select-sm w-auto" id="eda-hist-col"></select></div><div class="card-body"><div id="chart-hist" class="chart"></div></div></div></div>
+      <div class="col-12"><div class="row g-3" id="box-groups"></div></div>
+      <div class="col-lg-6"><div class="card app-card"><div class="card-header">Matriz de correlación</div><div class="card-body"><div id="chart-corr" class="chart"></div></div></div></div>
+      <div class="col-lg-6"><div class="card app-card"><div class="card-header d-flex justify-content-between align-items-center"><span>Dispersión frente al objetivo</span>
+        <select class="form-select form-select-sm w-auto" id="eda-scatter-col"></select></div><div class="card-body"><div id="chart-scatter" class="chart"></div></div></div></div>
+    </div>
+  </div>
+
+  <!-- MAPA -->
+  <div class="tab-pane fade" id="t-mapa">
+    <div class="d-flex flex-wrap gap-3 mb-2 small">
+      <label><input type="checkbox" id="map-shape" checked> Polígono</label>
+      <label><input type="checkbox" id="map-samples" checked> Muestras</label>
+      <label><input type="checkbox" id="map-grid"> Malla</label> <span id="map-grid-count" class="small text-muted"></span>
+      {{ point_style_control([("samples", "Muestras"), ("grid", "Malla")], "map-data") }}
+    </div>
+    <div class="fs-wrap" id="map-data-fs">{{ map_box('map-data', 520) }}<div class="fs-overlay">{{ fullscreen_button('map-data-fs') }}</div></div>
+    <div id="map-legend" class="mt-2"></div>
+    <div class="small text-muted mt-1">Google Maps: {{ 'clave configurada' if GOOGLE_MAPS_API_KEY else 'configure GOOGLE_MAPS_API_KEY en .env y reinicie la aplicación' }}.</div>
+  </div>
+</div>
+{{ job_progress(0) }}
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('js/page_datos.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageDatos.init());</script>
+{% endblock %}

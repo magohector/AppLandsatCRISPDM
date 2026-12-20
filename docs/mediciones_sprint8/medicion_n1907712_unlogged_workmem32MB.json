@@ -1,0 +1,235 @@
+{
+ "perfil": {
+  "pg": {
+   "effective_cache_size": "5242888kB",
+   "maintenance_work_mem": "65536kB",
+   "max_connections": "100",
+   "max_parallel_workers": "8",
+   "max_parallel_workers_per_gather": "2",
+   "max_worker_processes": "8",
+   "reserved_connections": "0",
+   "server_version": "18.4",
+   "shared_buffers": "163848kB",
+   "superuser_reserved_connections": "3",
+   "work_mem": "32768kB"
+  },
+  "conexiones_activas": 2,
+  "nucleos_logicos": 6,
+  "ram_gb": 7.7,
+  "host": "localhost:55432",
+  "max_procesos": 93
+ },
+ "n": 1907712,
+ "secuencial": [
+  2.981593000004068,
+  2.2868397000129335,
+  1.5903349000145681
+ ],
+ "medidas": [
+  {
+   "procesos": 1,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.6724918000109028,
+   "procesos_pg": 1
+  },
+  {
+   "procesos": 2,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.5265830999996979,
+   "procesos_pg": 2
+  },
+  {
+   "procesos": 3,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.3663442000106443,
+   "procesos_pg": 3
+  },
+  {
+   "procesos": 4,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.3100493999954779,
+   "procesos_pg": 4
+  },
+  {
+   "procesos": 6,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.3835096000111662,
+   "procesos_pg": 6
+  },
+  {
+   "procesos": 8,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.7733344000007492,
+   "procesos_pg": 8
+  },
+  {
+   "procesos": 12,
+   "repeticion": 1,
+   "n": 1907712,
+   "segundos": 1.845616800012067,
+   "procesos_pg": 12
+  },
+  {
+   "procesos": 12,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 2.0030162000039127,
+   "procesos_pg": 12
+  },
+  {
+   "procesos": 8,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 1.5419353999895975,
+   "procesos_pg": 8
+  },
+  {
+   "procesos": 6,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 1.5464968000014778,
+   "procesos_pg": 6
+  },
+  {
+   "procesos": 4,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 1.691393799992511,
+   "procesos_pg": 4
+  },
+  {
+   "procesos": 3,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 1.4043493999924976,
+   "procesos_pg": 3
+  },
+  {
+   "procesos": 2,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 1.476743900013389,
+   "procesos_pg": 2
+  },
+  {
+   "procesos": 1,
+   "repeticion": 2,
+   "n": 1907712,
+   "segundos": 1.7332593000028282,
+   "procesos_pg": 1
+  },
+  {
+   "procesos": 1,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.6339197999914177,
+   "procesos_pg": 1
+  },
+  {
+   "procesos": 2,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.3663089000037871,
+   "procesos_pg": 2
+  },
+  {
+   "procesos": 3,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.4552962000016123,
+   "procesos_pg": 3
+  },
+  {
+   "procesos": 4,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.8088265999977011,
+   "procesos_pg": 4
+  },
+  {
+   "procesos": 6,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.676564800000051,
+   "procesos_pg": 6
+  },
+  {
+   "procesos": 8,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.577038999996148,
+   "procesos_pg": 8
+  },
+  {
+   "procesos": 12,
+   "repeticion": 3,
+   "n": 1907712,
+   "segundos": 1.6274502000014763,
+   "procesos_pg": 12
+  }
+ ],
+ "resumen": [
+  {
+   "procesos": 1,
+   "mediana": 1.6724918000109028,
+   "minimo": 1.6339197999914177,
+   "repeticiones": 3,
+   "aceleracion": 1.0,
+   "eficiencia": 1.0
+  },
+  {
+   "procesos": 2,
+   "mediana": 1.476743900013389,
+   "minimo": 1.3663089000037871,
+   "repeticiones": 3,
+   "aceleracion": 1.132553721735867,
+   "eficiencia": 0.5662768608679335
+  },
+  {
+   "procesos": 3,
+   "mediana": 1.4043493999924976,
+   "minimo": 1.3663442000106443,
+   "repeticiones": 3,
+   "aceleracion": 1.190937098716201,
+   "eficiencia": 0.3969790329054003
+  },
+  {
+   "procesos": 4,
+   "mediana": 1.691393799992511,
+   "minimo": 1.3100493999954779,
+   "repeticiones": 3,
+   "aceleracion": 0.9888246013544025,
+   "eficiencia": 0.24720615033860063
+  },
+  {
+   "procesos": 6,
+   "mediana": 1.5464968000014778,
+   "minimo": 1.3835096000111662,
+   "repeticiones": 3,
+   "aceleracion": 1.0814712322775608,
+   "eficiencia": 0.18024520537959346
+  },
+  {
+   "procesos": 8,
+   "mediana": 1.577038999996148,
+   "minimo": 1.5419353999895975,
+   "repeticiones": 3,
+   "aceleracion": 1.060526594469121,
+   "eficiencia": 0.1325658243086401
+  },
+  {
+   "procesos": 12,
+   "mediana": 1.845616800012067,
+   "minimo": 1.6274502000014763,
+   "repeticiones": 3,
+   "aceleracion": 0.9061966709448938,
+   "eficiencia": 0.07551638924540781
+  }
+ ]
+}

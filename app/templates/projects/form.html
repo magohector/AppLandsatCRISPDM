@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_csrf %}
+{% block title %}{{ 'Editar' if project else 'Nuevo' }} proyecto · {{ APP_NAME }}{% endblock %}
+{% block crumb_tail %}{% if not project %}<li class="breadcrumb-item active">Nuevo proyecto</li>{% endif %}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3"><i class="fa-solid fa-pen-to-square me-2"></i>{{ 'Editar proyecto' if project else 'Nuevo proyecto' }}</h1>
+<div class="card app-card" style="max-width: 760px">
+  <div class="card-body">
+    <form method="post">
+      {{ form_csrf() }}
+      {% set v = project if project else (values or {}) %}
+      <div class="mb-3">
+        <label class="form-label" for="name">Nombre del proyecto <span class="text-danger">*</span></label>
+        <input class="form-control" id="name" name="name" required maxlength="150" value="{{ v.name if project else v.get('name', '') }}">
+      </div>
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label" for="target_name">Variable objetivo</label>
+          <input class="form-control" id="target_name" name="target_name" maxlength="80" value="{{ (v.target_name if project else v.get('target_name', '')) or '' }}" placeholder="p. ej. value">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label" for="units">Unidades</label>
+          <input class="form-control" id="units" name="units" maxlength="40" value="{{ (v.units if project else v.get('units', '')) or '' }}" placeholder="p. ej. kW/m²">
+        </div>
+      </div>
+      {% set tt = (v.task_type if project else v.get('task_type', 'regresion')) or 'regresion' %}
+      <div class="mt-3">
+        <label class="form-label" for="task_type">Tipo de tarea <span class="text-danger">*</span></label>
+        <select class="form-select" id="task_type" name="task_type" required>
+          <option value="regresion" {{ 'selected' if tt == 'regresion' }}>Regresión (valor continuo)</option>
+          <option value="clasificacion" {{ 'selected' if tt == 'clasificacion' }}>Clasificación (clases discretas)</option>
+        </select>
+        <div class="form-text">Define cómo se entrena y se evalúa el modelo. Si cambia el tipo de un proyecto con modelos o mapas, se desmarcarán los seleccionados de otro tipo.</div>
+      </div>
+      <div class="mt-3">
+        <label class="form-label" for="territory">Territorio</label>
+        <input class="form-control" id="territory" name="territory" maxlength="150" value="{{ (v.territory if project else v.get('territory', '')) or '' }}">
+      </div>
+      <div class="mt-3">
+        <label class="form-label" for="description">Objetivo de negocio y descripción</label>
+        <textarea class="form-control" id="description" name="description" rows="4">{{ (v.description if project else v.get('description', '')) or '' }}</textarea>
+      </div>
+      <div class="d-flex gap-2 mt-4">
+        <button class="btn btn-unir" type="submit"><i class="fa-solid fa-floppy-disk me-1"></i>Guardar</button>
+        <a class="btn btn-outline-dark" href="{{ url_for('projects.detail', pid=project.id) if project else url_for('projects.index') }}">Cancelar</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

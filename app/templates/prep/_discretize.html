@@ -1,0 +1,24 @@
+<div class="card app-card mt-3"><div class="card-header"><i class="fa-solid fa-tags me-2"></i>Discretización del objetivo</div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-md-3"><label class="form-label" for="d-n">Número de clases</label>
+        <input class="form-control" type="number" id="d-n" name="n_classes" min="2" max="10" value="{{ active_prep.n_classes if (active_prep and active_prep.n_classes) else (n_classes_default or 4) }}" form="form-prep"></div>
+      <div class="col-md-5"><label class="form-label" for="d-strategy">Estrategia</label>
+        <select class="form-select" id="d-strategy" name="discretize_strategy" form="form-prep">{% for k, lab in strategies %}<option value="{{ k }}" {{ 'selected' if k == (active_prep.discretize_strategy if (active_prep and active_prep.discretize_strategy) else 'equal') }}>{{ lab }}</option>{% endfor %}</select></div>
+      <div class="col-md-4 d-flex align-items-end"><label class="chip"><input type="checkbox" id="d-stratify" name="stratify" form="form-prep" {{ 'checked' if active_prep and active_prep.stratify }}> Estratificar por clase (recomendado)</label></div>
+    </div>
+    <p class="small text-muted mt-2 mb-2">Los bordes se calculan con todos los datos limpios, antes de la partición (como en el notebook); la fuga es mínima porque solo se fijan los límites de las clases.</p>
+    <button type="button" class="btn btn-outline-dark" id="d-preview"><i class="fa-solid fa-magnifying-glass-location me-1"></i>Vista previa</button>
+    <div id="d-warnings" class="mt-2"></div>
+    <div class="row g-3 mt-1">
+      <div class="col-lg-6"><div id="chart-d-hist" class="chart"></div></div>
+      <div class="col-lg-6"><div id="chart-d-counts" class="chart"></div></div>
+    </div>
+    <div class="table-responsive mt-2">
+      <table class="table table-sm" id="d-table">
+        <thead><tr><th>Clase</th><th>Límite inferior</th><th>Límite superior</th><th>Etiqueta</th><th class="text-end">Conteo</th><th class="text-end">%</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>

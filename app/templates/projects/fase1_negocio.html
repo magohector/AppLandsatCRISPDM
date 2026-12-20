@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_csrf, stepper, task_badge %}
+{% block title %}{{ project.name }} · {{ APP_NAME }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+  <div>
+    <h1 class="h3 mb-0">{{ project.name }}</h1>
+    <div class="text-muted small">{{ project.territory or 'Sin territorio' }}{% if project.archived %} · <span class="badge bg-secondary">Archivado</span>{% endif %}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-dark" href="{{ url_for('projects.edit', pid=project.id) }}"><i class="fa-solid fa-pen me-1"></i>Editar</a>
+    <form method="post" action="{{ url_for('projects.archive', pid=project.id) }}">
+      {{ form_csrf() }}
+      <button class="btn btn-sm btn-outline-dark" type="submit"><i class="fa-solid fa-box-archive me-1"></i>{{ 'Desarchivar' if project.archived else 'Archivar' }}</button>
+    </form>
+  </div>
+</div>
+
+{{ stepper(project) }}
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card app-card mb-4">
+      <div class="card-header"><i class="fa-solid fa-bullseye me-2"></i>Entendimiento del negocio</div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Variable objetivo</dt><dd class="col-sm-8">{{ project.target_name or '—' }}</dd>
+          <dt class="col-sm-4">Unidades</dt><dd class="col-sm-8">{{ project.units or '—' }}</dd>
+          <dt class="col-sm-4">Tipo de tarea</dt><dd class="col-sm-8">{{ task_badge(project) }}</dd>
+          <dt class="col-sm-4">Territorio</dt><dd class="col-sm-8">{{ project.territory or '—' }}</dd>
+          <dt class="col-sm-4">Descripción</dt><dd class="col-sm-8">{{ project.description or '—' }}</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="card app-card">
+      <div class="card-header"><i class="fa-solid fa-clipboard-list me-2"></i>Bitácora (últimas 20 acciones)</div>
+      <div class="card-body p-0">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Fecha (UTC)</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
+          <tbody>
+          {% for a in bitacora %}
+            <tr><td class="small">{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</td><td class="small">{{ a.user_email }}</td><td class="small">{{ a.action }}</td><td class="small">{{ a.detail }}</td></tr>
+          {% else %}
+            <tr><td colspan="4" class="text-muted small">Sin acciones registradas.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card app-card mb-4">
+      <div class="card-header"><i class="fa-solid fa-chart-pie me-2"></i>Estado</div>
+      <div class="card-body">
+        <ul class="list-unstyled mb-0">
+          <li><i class="fa-solid fa-database me-2"></i>Datasets: <strong>{{ counts.datasets }}</strong> · activo: {{ active_dataset.filename if active_dataset else 'ninguno' }}</li>
+          <li><i class="fa-solid fa-draw-polygon me-2"></i>Shape activo: {{ active_shape.original_name if active_shape else 'ninguno' }}</li>
+          <li><i class="fa-solid fa-gears me-2"></i>Modelos: <strong>{{ counts.modelos }}</strong> · seleccionado: {{ ('#' ~ selected.id ~ ' ' ~ selected.kernel_label) if selected else 'ninguno' }}</li>
+          <li><i class="fa-solid fa-map me-2"></i>Mapas generados: <strong>{{ counts.mapas }}</strong></li>
+        </ul>
+      </div>
+    </div>
+    <div class="card app-card">
+      <div class="card-header"><i class="fa-solid fa-route me-2"></i>Siguiente paso</div>
+      <div class="card-body d-grid gap-2">
+        <a class="btn btn-unir" href="{{ url_for('data.page', pid=project.id) }}"><i class="fa-solid fa-database me-1"></i>Entendimiento de los datos</a>
+        <a class="btn btn-outline-dark" href="{{ url_for('prep.page', pid=project.id) }}"><i class="fa-solid fa-filter me-1"></i>Preparación</a>
+        <a class="btn btn-outline-dark" href="{{ url_for('model.page', pid=project.id) }}"><i class="fa-solid fa-gears me-1"></i>Modelado</a>
+        <a class="btn btn-outline-dark" href="{{ url_for('evaluation.page', pid=project.id) }}"><i class="fa-solid fa-chart-line me-1"></i>Evaluación</a>
+        <a class="btn btn-outline-dark" href="{{ url_for('deploy.page', pid=project.id) }}"><i class="fa-solid fa-map-location-dot me-1"></i>Despliegue</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

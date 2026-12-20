@@ -1,0 +1,176 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stepper, job_progress, form_csrf, task_badge, pipeline_notice %}
+{% block title %}Modelado · {{ project.name }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-gears me-2"></i>Modelado</h1>
+<div class="text-muted small mb-2">{{ project.name }} {{ task_badge(project) }}</div>
+{{ stepper(project) }}
+{{ pipeline_notice(project, pipeline_saved) }}
+{% set clf = task == 'clasificacion' %}
+
+{% if not active_prep %}
+  <div class="alert alert-warning">Cree una preparación de datos antes de modelar.</div>
+{% else %}
+<div class="small mb-3">Preparación activa: <strong>v{{ active_prep.version }}</strong> · train {{ active_prep.n_train }} / test {{ active_prep.n_test }}</div>
+<ul class="nav nav-tabs" role="tablist">
+  <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#m-manual" type="button">Manual</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#m-tune" type="button">Búsqueda</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#m-search" type="button">Rejillas del TFM</button></li>
+  <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#m-import" type="button">Importar CSV</button></li>
+</ul>
+<div class="tab-content pt-3" id="model-page" data-prep="{{ active_prep.id }}" data-task="{{ task }}">
+  <div class="tab-pane fade show active" id="m-manual">
+    <div class="card app-card"><div class="card-body">
+      <form id="form-manual" class="row g-3">
+        <div class="col-md-3"><label class="form-label" for="mm-algorithm">Algoritmo</label>
+          <select class="form-select" id="mm-algorithm">{% for v, lab in algorithms %}<option value="{{ v }}">{{ lab }}</option>{% endfor %}</select></div>
+        <div class="col-md-3"><label class="form-label" for="mm-scaler">Escalador</label>
+          <select class="form-select" id="mm-scaler">{% for s in scalers %}<option value="{{ s }}" {{ 'selected' if s == 'minmax' }}>{{ s }}</option>{% endfor %}</select></div>
+        <div class="col-md-4 mm-svm"><label class="form-label" for="mm-kernel">Kernel</label>
+          <select class="form-select" id="mm-kernel">{% for label, items in kernel_groups %}<optgroup label="{{ label }}">{% for k in items %}<option value="{{ k }}" {{ 'selected' if k == ('rbf' if clf else 'triangle') }}>{{ k }}</option>{% endfor %}</optgroup>{% endfor %}
+            {% if composites %}<optgroup label="Compuestos">{% for c in composites %}<option value="{{ c.value }}" data-formula="{{ c.formula }}">{{ c.label }}</option>{% endfor %}</optgroup>{% endif %}</select>
+          <div class="form-text"><a href="{{ url_for('kernels.page', pid=project.id) }}">Componer un kernel</a></div></div>
+        <div class="col-md-2 mm-svm"><label class="form-label" for="mm-C">C</label><input class="form-control" id="mm-C" value="{{ '10' if clf else '7742.64' }}"></div>
+        <div class="col-md-2 mm-svm" data-param="gamma"><label class="form-label" for="mm-gamma">gamma</label><input class="form-control" id="mm-gamma" value="{{ '0.6158' if clf else '78.476' }}"></div>
+        <div class="col-md-2 mm-svm" data-param="coef0"><label class="form-label" for="mm-coef0">coef0</label><input class="form-control" id="mm-coef0" value="0"></div>
+        <div class="col-md-2 mm-svm" data-param="degree"><label class="form-label" for="mm-degree">degree</label><input class="form-control" id="mm-degree" value="2"></div>
+        {% if clf %}
+        <div class="col-md-4 mm-svm"><label class="form-label" for="mm-cw">Pesos de clase</label>
+          <select class="form-select" id="mm-cw"><option value="">Sin pesos de clase</option><option value="balanced">Pesos balanceados (recomendado con clases desbalanceadas)</option></select></div>
+        {% else %}
+        <div class="col-md-2 mm-svm"><label class="form-label" for="mm-eps">epsilon</label><input class="form-control" id="mm-eps" value="0.1"></div>
+        {% endif %}
+        <div class="col-md-3 mm-mlp d-none"><label class="form-label" for="mp-hidden">Neuronas por capa</label><input class="form-control" id="mp-hidden" value="{{ mlp.hidden }}" placeholder="64, 32"></div>
+        <div class="col-md-3 mm-mlp d-none"><label class="form-label" for="mp-activation">Activación</label>
+          <select class="form-select" id="mp-activation">{% for a in activations %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select></div>
+        <div class="col-md-3 mm-mlp d-none"><label class="form-label" for="mp-solver">Optimizador</label>
+          <select class="form-select" id="mp-solver">{% for a in solvers %}<option value="{{ a }}">{{ a }}</option>{% endfor %}</select></div>
+        <div class="col-md-3 mm-mlp d-none"><label class="form-label" for="mp-alpha">Regularización (alpha)</label><input class="form-control" id="mp-alpha" value="{{ mlp.alpha }}"></div>
+        <div class="col-md-3 mm-mlp d-none"><label class="form-label" for="mp-max_iter">Iteraciones máximas</label><input class="form-control" id="mp-max_iter" type="number" min="10" max="20000" value="{{ mlp.max_iter }}"></div>
+        <div class="col-md-3 mm-mlp d-none"><label class="form-label" for="mp-seed">Semilla</label><input class="form-control" id="mp-seed" type="number" min="0" value="{{ mlp.seed }}"></div>
+        <div class="col-md-3 mm-mlp mm-adam d-none"><label class="form-label" for="mp-learning_rate_init">Tasa de aprendizaje</label><input class="form-control" id="mp-learning_rate_init" value="{{ mlp.learning_rate_init }}"></div>
+        <div class="col-md-3 mm-mlp mm-adam d-none"><label class="form-label" for="mp-batch_size">Tamaño de lote</label><input class="form-control" id="mp-batch_size" type="number" min="1" value="{{ mlp.batch_size }}"></div>
+        <div class="col-md-3 mm-mlp mm-adam d-none d-flex align-items-end"><label class="chip"><input type="checkbox" id="mp-early_stopping"> Parada temprana</label></div>
+        <div class="col-12 small text-muted" id="mm-usage"></div>
+        <div class="col-12"><button class="btn btn-unir" type="submit"><i class="fa-solid fa-play me-1"></i>Entrenar</button></div>
+      </form>
+      <div id="manual-result" class="mt-3"></div>
+    </div></div>
+  </div>
+  <div class="tab-pane fade" id="m-tune">
+    <div class="card app-card"><div class="card-body">
+      <form id="form-tune" class="row g-3">
+        <div class="col-md-3"><label class="form-label" for="mt-algorithm">Algoritmo</label>
+          <select class="form-select" id="mt-algorithm">{% for v, lab in algorithms %}<option value="{{ v }}">{{ lab }}</option>{% endfor %}</select></div>
+        <div class="col-md-5"><span class="form-label d-block" data-help="mt-method">Método</span>
+          {% for k, lab in methods.items() %}<label class="chip me-2"><input type="checkbox" name="mt-method" value="{{ k }}" {{ 'checked' if k == 'bayesiana' }}> {{ lab }}</label>{% endfor %}</div>
+        <div class="col-md-4"><span class="form-label d-block" data-help="mt-scaler">Escaladores</span>
+          {% for s in ['minmax', 'standard'] %}<label class="chip me-2"><input type="checkbox" name="mt-scaler" value="{{ s }}" checked> {{ s }}</label>{% endfor %}</div>
+        <div class="col-12 mt-svm"><span class="form-label d-block" data-help="mt-kernel">Kernels</span>
+          {% for label, items in kernel_groups %}<div class="small text-muted mt-1">{{ label }}</div>
+          <div class="d-flex flex-wrap gap-2">{% for k in items %}<label class="chip"><input type="checkbox" name="mt-kernel" value="{{ k }}" {{ 'checked' if k == 'rbf' }}> {{ k }}</label>{% endfor %}</div>{% endfor %}
+          {% if composites %}<div class="small text-muted mt-1">Compuestos</div>
+          <div class="d-flex flex-wrap gap-2">{% for c in composites %}<label class="chip" title="{{ c.formula }}"><input type="checkbox" name="mt-kernel" value="{{ c.value }}"> {{ c.label }}</label>{% endfor %}</div>{% endif %}</div>
+        <div class="col-md-3"><label class="form-label" for="mt-trials">Evaluaciones por método</label><input class="form-control" id="mt-trials" type="number" min="{{ trials[0] }}" max="{{ trials[1] }}" value="{{ trials[2] }}"></div>
+        <div class="col-md-3"><label class="form-label" for="mt-scheme">Validación</label>
+          <select class="form-select" id="mt-scheme"><option value="espacial">Por bloques espaciales</option><option value="aleatoria">Aleatoria</option></select></div>
+        <div class="col-md-2" id="mt-block-box"><label class="form-label" for="mt-block">Bloque (km)</label><input class="form-control" id="mt-block" type="number" min="1" max="200" step="any" value="20"></div>
+        <div class="col-md-2"><label class="form-label" for="mt-cv">Pliegues</label><input class="form-control" id="mt-cv" type="number" min="2" max="10" value="5"></div>
+        <div class="col-md-2"><label class="form-label" for="mt-seed">Semilla</label><input class="form-control" id="mt-seed" type="number" min="0" value="2025"></div>
+        {% if clf %}<div class="col-md-3"><label class="form-label" for="mt-scoring">Métrica</label>
+          <select class="form-select" id="mt-scoring">{% for k, lab in scoring_opts %}<option value="{{ k }}" {{ 'selected' if k == 'balanced_accuracy' }}>{{ lab }}</option>{% endfor %}</select></div>
+        <div class="col-md-3 mt-svm d-flex align-items-end"><label class="chip"><input type="checkbox" id="mt-cw"> Pesos balanceados</label></div>{% endif %}
+        <div class="col-md-3"><label class="form-label" for="mt-minutes">Tiempo máximo (min)</label><input class="form-control" id="mt-minutes" type="number" min="0" max="1440" step="any" value="0"></div>
+        <div class="col-md-5 d-flex align-items-end"><label class="chip"><input type="checkbox" id="mt-repeat"> Repetir con 5 semillas para comparar métodos</label></div>
+        <div class="col-12"><button class="btn btn-unir" type="submit"><i class="fa-solid fa-rocket me-1"></i>Buscar</button>
+          <span class="small text-muted ms-2" id="mt-count"></span></div>
+      </form>
+      {{ job_progress(0) }}
+      <div id="mt-results" class="mt-4 {{ 'd-none' if not tunings }}">
+        <div class="row g-3">
+          <div class="col-md-6"><label class="form-label" for="mt-job">Resultado</label>
+            <select class="form-select" id="mt-job">{% for j in tunings %}<option value="{{ j.id }}">Búsqueda #{{ j.id }} · {{ j.finished_at.strftime('%d/%m/%Y %H:%M') if j.finished_at }} · {{ j.message }}</option>{% endfor %}</select></div>
+          <div class="col-12" id="mt-best"></div>
+          <div class="col-lg-7"><div id="mt-curve" style="min-height:320px"></div></div>
+          <div class="col-lg-5"><div id="mt-importance" style="min-height:320px"></div></div>
+          <div class="col-12 table-responsive"><table class="table table-sm align-middle" id="mt-summary"><thead></thead><tbody></tbody></table></div>
+          <div class="col-12"><details><summary>Mejores evaluaciones</summary><div class="table-responsive"><table class="table table-sm" id="mt-top"><thead></thead><tbody></tbody></table></div></details></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="tab-pane fade" id="m-search">
+    <div class="card app-card"><div class="card-body">
+      <p class="small text-muted">Reproduce la búsqueda del TFM: valores de una rejilla fija, validación cruzada sin bloques. Para búsquedas nuevas use la pestaña Búsqueda.</p>
+      <form id="form-search" class="row g-3">
+        <div class="col-md-4"><span class="form-label d-block">Escaladores</span>
+          {% for s in scalers %}<label class="chip me-2"><input type="checkbox" name="scalers" value="{{ s }}" checked> {{ s }}</label>{% endfor %}</div>
+        <div class="col-md-8"><span class="form-label d-block">Kernels</span>
+          <div class="d-flex flex-wrap gap-2">{% for k in kernels %}<label class="chip"><input type="checkbox" name="kernels" value="{{ k }}" {{ 'checked' if k in default_kernels }}> {{ k }}</label>{% endfor %}</div></div>
+        {% if clf %}
+        <div class="col-md-4"><label class="form-label" for="ms-scoring">Métrica de optimización</label>
+          <select class="form-select" id="ms-scoring">{% for k, lab in scoring_opts %}<option value="{{ k }}" {{ 'selected' if k == 'balanced_accuracy' }}>{{ lab }}</option>{% endfor %}</select></div>
+        <div class="col-md-4 d-flex align-items-end"><label class="chip"><input type="checkbox" id="ms-cw"> Pesos balanceados</label></div>
+        {% endif %}
+        <div class="col-md-3"><label class="form-label" for="ms-iter">Iteraciones por par</label><input class="form-control" id="ms-iter" type="number" min="1" max="100" value="10"></div>
+        <div class="col-md-3"><label class="form-label" for="ms-cv">Pliegues CV</label><input class="form-control" id="ms-cv" type="number" min="2" max="10" value="5"></div>
+        <div class="col-12"><button class="btn btn-unir" type="submit"><i class="fa-solid fa-rocket me-1"></i>Lanzar búsqueda</button></div>
+      </form>
+      {{ job_progress(0) }}
+    </div></div>
+  </div>
+  <div class="tab-pane fade" id="m-import">
+    <div class="card app-card"><div class="card-body">
+      <form id="form-import" enctype="multipart/form-data">
+        {{ form_csrf() }}
+        <label class="form-label" for="imp-file">{{ 'CSV del notebook (equal.csv, kmean.csv, quatil.csv, uniform.csv)' if clf else 'regresor_search.csv del notebook' }}</label>
+        <input class="form-control mb-2" type="file" id="imp-file" name="file" accept=".csv" required>
+        {% if clf %}<div class="small text-muted mb-2">Los CSV del notebook se importan con la discretización que indique su nombre; revise que coincida con la preparación activa.</div>{% endif %}
+        <button class="btn btn-outline-dark" type="submit">Importar</button>
+      </form>
+    </div></div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card app-card mt-4"><div class="card-header"><i class="fa-solid fa-table me-2"></i>Modelos entrenados</div>
+  <div class="card-body table-responsive">
+    <table class="table table-sm align-middle">
+      {% if clf %}
+      <thead><tr><th>#</th><th>Origen</th><th>Escalador</th><th>Kernel</th><th>Parámetros</th><th>CV</th><th>Accuracy test</th><th>Acc. bal.</th><th>F1 macro</th><th>AUC macro</th><th>Archivo</th><th></th></tr></thead>
+      {% else %}
+      <thead><tr><th>#</th><th>Origen</th><th>Escalador</th><th>Kernel</th><th>Parámetros</th><th>R² CV</th><th>R² test</th><th>MAE</th><th>RMSE</th><th>MedAE</th><th>Archivo</th><th></th></tr></thead>
+      {% endif %}
+      <tbody>
+      {% for r in runs %}
+        <tr data-model="{{ r.id }}" class="{{ 'table-info' if r.status == 'error' }}">
+          <td>{{ r.id }}</td><td>{{ r.origin }}</td><td>{{ r.scaler_name }}</td><td>{{ r.kernel_label }}</td>
+          <td class="small">{{ r.params_text }}{% set sem = r.extra.get('mlp', {}).get('semillas') %}{% if sem %}<div class="text-muted">{{ sem.metrica }} de prueba con {{ sem.n }} semillas: {{ sem.media|fmt(3) }} ± {{ sem.sd|fmt(3) }}</div>{% endif %}</td>
+          {% if clf %}
+          <td>{{ r.cv_mean|fmt(3) }}{% if r.cv_std is not none %} ± {{ r.cv_std|fmt(3) }}{% endif %} <span class="small text-muted">{{ r.cv_scoring or 'accuracy' }}</span></td>
+          <td>{{ r.accuracy|fmt(4) }}</td><td class="fw-bold">{{ r.balanced_accuracy|fmt(4) }}</td><td class="fw-bold">{{ r.f1_macro|fmt(3) }}</td><td>{{ r.roc_auc_macro|fmt(3) }}</td>
+          {% else %}
+          <td>{{ r.cv_mean|fmt(3) }}{% if r.cv_std is not none %} ± {{ r.cv_std|fmt(3) }}{% endif %}</td>
+          <td>{{ r.r2|fmt(4) }}</td><td>{{ r.mae|fmt(3) }}</td><td>{{ r.rmse|fmt(3) }}</td><td>{{ r.medae|fmt(3) }}</td>
+          {% endif %}
+          <td>{% if r.model_path %}<span class="badge bg-success">joblib</span>{% else %}<span class="badge bg-secondary">sin modelo</span>{% endif %}</td>
+          <td class="text-nowrap">
+            <button class="btn btn-sm btn-outline-dark" data-retrain="{{ r.id }}" title="Reentrenar"><i class="fa-solid fa-rotate"></i></button>
+            <button class="btn btn-sm btn-outline-danger" data-delete="{{ r.id }}" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="12" class="text-muted small">Aún no hay modelos.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+  window.PARAM_USAGE = {{ param_usage|tojson }};
+</script>
+<script src="{{ asset('js/page_modelado.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageModelado.init());</script>
+{% endblock %}

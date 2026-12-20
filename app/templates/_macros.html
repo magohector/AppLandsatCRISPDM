@@ -1,0 +1,104 @@
+{% macro flashes() -%}
+{% with messages = get_flashed_messages(with_categories=true) %}{% for cat, msg in messages %}
+<div class="alert alert-{{ 'danger' if cat in ('danger','error') else ('success' if cat == 'success' else ('warning' if cat == 'warning' else 'info')) }} alert-dismissible fade show" role="alert">{{ msg }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button></div>
+{% endfor %}{% endwith %}
+{%- endmacro %}
+
+{% macro form_csrf() -%}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- endmacro %}
+
+{% macro stepper(project) -%}
+{% set ns = namespace(cur=0) %}
+{% for p in PHASES %}{% if p.key == project.phase %}{% set ns.cur = loop.index0 %}{% endif %}{% endfor %}
+{% set cur = ns.cur %}
+<ol class="stepper d-flex flex-wrap list-unstyled my-3">
+  {% for p in PHASES %}
+    {% set state = 'done' if loop.index0 < cur else ('active' if loop.index0 == cur else 'future') %}
+    <li class="step {{ state }}">
+      {% if loop.index0 <= cur + 1 %}
+        <a href="{{ url_for(p.endpoint, pid=project.id) }}" class="step-link">
+      {% else %}
+        <span class="step-link disabled">
+      {% endif %}
+        <span class="step-circle">{% if state == 'done' %}<i class="fa-solid fa-check"></i>{% else %}{{ loop.index }}{% endif %}</span>
+        <span class="step-label"><i class="fa-solid {{ p.icon }} me-1"></i>{{ p.label }}</span>
+      {% if loop.index0 <= cur + 1 %}</a>{% else %}</span>{% endif %}
+    </li>
+  {% endfor %}
+</ol>
+{%- endmacro %}
+
+{% macro job_progress(id) -%}
+<div class="card job-panel mt-3" data-job-panel data-job-id="{{ id }}" hidden>
+  <div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <strong data-job-title>Trabajo en curso</strong>
+      <button type="button" class="btn btn-sm btn-outline-danger" data-job-cancel><i class="fa-solid fa-ban me-1"></i>Cancelar</button>
+    </div>
+    <div class="progress mb-2"><div class="progress-bar bg-unir" role="progressbar" style="width:0%" data-job-bar>0%</div></div>
+    <div class="small mb-2" data-job-msg></div>
+    <pre class="job-log" data-job-log></pre>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro map_box(id, height=480) -%}
+<div class="map-box map-wrap" style="--map-h: {{ height }}px;">
+  <div id="{{ id }}" class="map-canvas"></div>
+</div>
+{%- endmacro %}
+
+{% macro fullscreen_button(target_id) -%}
+<button type="button" class="btn btn-sm btn-outline-secondary fs-btn"
+        data-fullscreen-target="{{ target_id }}" aria-pressed="false"
+        title="Pantalla completa" aria-label="Pantalla completa">
+  <i class="fa-solid fa-expand" aria-hidden="true"></i>
+</button>
+{%- endmacro %}
+
+{% macro task_badge(project) -%}
+<span class="badge badge-task {{ 'is-clf' if project.task_type == 'clasificacion' }}" title="Tipo de tarea del proyecto">{{ TASK_LABELS.get(project.task_type, 'Regresión') }}</span>
+{%- endmacro %}
+
+{% macro card(title, icon='') -%}
+<div class="card app-card mb-4">
+  <div class="card-header"><i class="fa-solid {{ icon }} me-2"></i>{{ title }}</div>
+  <div class="card-body">{{ caller() }}</div>
+</div>
+{%- endmacro %}
+
+{% macro point_style_control(layers, map_id) -%}
+<div class="dropdown point-style-control d-inline-block" data-point-style data-map="{{ map_id }}">
+  <button class="btn btn-sm btn-outline-dark dropdown-toggle" type="button" id="ps-btn-{{ map_id }}"
+          data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Estilo de puntos">
+    <i class="fa-solid fa-sliders me-1"></i>Estilo de puntos</button>
+  <div class="dropdown-menu dropdown-menu-end p-3 point-style-menu" aria-labelledby="ps-btn-{{ map_id }}">
+    <div class="mb-2"><label class="form-label small mb-0" for="ps-layer-{{ map_id }}">Capa</label>
+      <select class="form-select form-select-sm" id="ps-layer-{{ map_id }}" data-ps="layer">
+        {% for key, label in layers %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>
+    <div class="mb-2"><span class="form-label small d-block">Forma</span>
+      <div class="point-style-shapes" role="radiogroup" aria-label="Forma del icono">
+        {% for s in MAP_STYLE.shapes %}
+        <button type="button" class="point-style-shape" role="radio" aria-checked="false" data-ps-shape="{{ s }}"
+                title="{{ MAP_STYLE.labels[s] }}" aria-label="{{ MAP_STYLE.labels[s] }}">
+          <svg viewBox="-1.2 -1.2 2.4 2.4" width="22" height="22" aria-hidden="true"><path d="{{ MAP_STYLE.paths[s] }}" fill="currentColor"/></svg>
+        </button>{% endfor %}
+      </div></div>
+    <div class="mb-2"><label class="form-label small mb-0" for="ps-size-{{ map_id }}">Tamaño: <output data-ps-out="size">12</output> px</label>
+      <input type="range" class="form-range" id="ps-size-{{ map_id }}" data-ps="size" min="{{ MAP_STYLE.limits.size.min }}" max="{{ MAP_STYLE.limits.size.max }}" step="1"></div>
+    <div class="mb-2"><label class="form-label small mb-0" for="ps-opacity-{{ map_id }}">Opacidad: <output data-ps-out="opacity">0,90</output></label>
+      <input type="range" class="form-range" id="ps-opacity-{{ map_id }}" data-ps="opacity" min="0.2" max="1" step="0.05"></div>
+    <div class="form-check form-switch mb-2"><input class="form-check-input" type="checkbox" role="switch" id="ps-stroke-{{ map_id }}" data-ps="stroke">
+      <label class="form-check-label small" for="ps-stroke-{{ map_id }}">Borde blanco</label></div>
+    <div class="mb-2"><span class="form-label small d-block">Color</span>
+      <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="ps-colormode-{{ map_id }}" id="ps-cv-{{ map_id }}" value="value" data-ps="colormode"><label class="form-check-label small" for="ps-cv-{{ map_id }}">Por valor</label></div>
+      <div class="form-check form-check-inline"><input class="form-check-input" type="radio" name="ps-colormode-{{ map_id }}" id="ps-cf-{{ map_id }}" value="fixed" data-ps="colormode"><label class="form-check-label small" for="ps-cf-{{ map_id }}">Fijo</label></div>
+      <input type="color" class="form-control form-control-color d-inline-block align-middle" data-ps="color" data-help="ps-color" value="#0098CD" aria-label="Color fijo"></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary w-100" data-ps="reset"><i class="fa-solid fa-rotate-left me-1"></i>Restablecer</button>
+  </div>
+</div>
+{%- endmacro %}
+{% macro pipeline_notice(project, saved) -%}
+{% if saved %}<div class="alert alert-info small py-2"><i class="fa-solid fa-diagram-project me-1"></i>Este proyecto tiene un grafo guardado en <a href="{{ url_for('pipeline.page', pid=project.id) }}">Pipeline</a>. Ejecutarlo crea los mismos registros que este formulario.</div>{% endif %}
+{%- endmacro %}

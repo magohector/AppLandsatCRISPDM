@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import form_csrf, flashes, task_badge %}
+{% block title %}Proyectos · {{ APP_NAME }}{% endblock %}
+{% block main_class %}{% endblock %}
+{% block flashes %}{% endblock %}
+{% block content %}
+<section class="hero"><div class="wrap">
+  <p class="eyebrow">Plataforma geoespacial CRISP-DM</p>
+  <h1>Proyectos de modelado geoespacial</h1>
+  <p class="lead">Seis fases, del entendimiento del negocio al mapa publicado.</p>
+  <a class="btn btn-cta btn-lg mt-2" href="{{ url_for('projects.create') }}"><i class="fa-solid fa-plus me-1"></i>Nuevo proyecto</a>
+</div></section>
+<section class="section section--alt"><div class="wrap">
+  {{ flashes() }}
+  <div class="d-flex justify-content-end mb-3">
+    <a class="btn btn-sm btn-outline-dark" href="{{ url_for('projects.index', archivados=0 if show_archived else 1) }}">
+      {{ 'Ocultar archivados' if show_archived else 'Mostrar archivados' }}</a>
+  </div>
+{% if not projects %}
+  <div class="alert alert-light border">No hay proyectos todavía. Cree el primero con «Nuevo proyecto».</div>
+{% endif %}
+<div class="row g-3">
+  {% for p in projects %}
+  <div class="col-md-6 col-xl-4">
+    <div class="card app-card project-card h-100 {{ 'opacity-75' if p.archived }}">
+      <div class="card-body">
+        <h2 class="h5"><a href="{{ url_for('projects.detail', pid=p.id) }}" class="stretched-link text-decoration-none">{{ p.name }}</a></h2>
+        <p class="small text-muted mb-2"><i class="fa-solid fa-location-dot me-1"></i>{{ p.territory or 'Sin territorio' }} · {{ p.created_at.strftime('%Y-%m-%d') }}</p>
+        <p class="mb-2">{{ task_badge(p) }}</p>
+        <div class="mini-stepper d-flex gap-1 mb-2">
+          {% for ph in PHASES %}
+            <span class="seg {{ 'on' if loop.index0 <= (PHASES|map(attribute='key')|list).index(p.phase) }}" title="{{ ph.label }}"></span>
+          {% endfor %}
+        </div>
+        <div class="small">Fase actual: <strong>{{ PHASES[(PHASES|map(attribute='key')|list).index(p.phase)].label }}</strong></div>
+        {% if p.archived %}<span class="badge bg-secondary mt-2">Archivado</span>{% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+</div></section>
+{% endblock %}

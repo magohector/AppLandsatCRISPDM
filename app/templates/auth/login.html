@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import flashes %}
+{% block title %}Entrar · {{ APP_NAME }}{% endblock %}
+{% block main_class %}{% endblock %}
+{% block flashes %}{% endblock %}
+{% block content %}
+<section class="auth-split">
+  <div class="auth-hero"><div>
+    <p class="eyebrow">Plataforma geoespacial CRISP-DM</p>
+    <h1>Modele, evalúe y publique mapas de su territorio</h1>
+    <p class="lead">Del dato satelital al mapa de kriging, con trazabilidad en cada fase.</p>
+  </div></div>
+  <div class="auth-panel"><div class="auth-card">
+    <h2>Acceso de administradores</h2>
+    {{ flashes() }}
+    {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+    <form method="post" action="{{ url_for('auth.login_post') }}" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="{{ next }}">
+      <div class="mb-3"><label class="form-label" for="email">Correo electrónico</label>
+        <input class="form-control" type="email" id="email" name="email" value="{{ email }}" autocomplete="username" required autofocus></div>
+      <div class="mb-4"><label class="form-label" for="password">Contraseña</label>
+        <input class="form-control" type="password" id="password" name="password" autocomplete="current-password" required></div>
+      <button class="btn btn-primary btn-lg w-100" type="submit">Entrar</button>
+    </form>
+  </div></div>
+</section>
+{% endblock %}

@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stepper, map_box, task_badge, point_style_control, fullscreen_button %}
+{% block title %}Evaluación · {{ project.name }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-chart-line me-2"></i>Evaluación</h1>
+<div class="text-muted small mb-2">{{ project.name }} {{ task_badge(project) }}</div>
+{{ stepper(project) }}
+{% set clf = task == 'clasificacion' %}
+
+{% if not runs %}
+  <div class="alert alert-warning">No hay modelos con archivo entrenado. Entrene un modelo en la fase Modelado.</div>
+{% else %}
+<div class="card app-card mb-4"><div class="card-header d-flex justify-content-between">
+  <span><i class="fa-solid fa-table-list me-2"></i>Comparación de modelos (ordene por clic en el encabezado)</span>
+  <span class="small">Seleccionado: {{ ('#' ~ selected.id ~ ' ' ~ selected.kernel ~ ' / ' ~ selected.scaler) if selected else 'ninguno' }}</span></div>
+  <div class="card-body table-responsive">
+    {% if clf %}
+    <table class="table table-sm align-middle" id="eval-table">
+      <thead><tr>
+        <th data-sort="id">#</th><th data-sort="kernel">Kernel</th><th data-sort="scaler">Escalador</th>
+        <th data-sort="cv_mean">CV</th><th data-sort="accuracy">Accuracy</th><th data-sort="balanced_accuracy" class="fw-bold">Acc. bal.</th>
+        <th data-sort="f1_macro" class="fw-bold">F1 macro</th><th data-sort="f1_weighted">F1 pond.</th>
+        <th data-sort="roc_auc_macro">ROC-AUC macro</th><th data-sort="pr_auc_macro">PR-AUC macro</th>
+        <th data-sort="accuracy_train">Acc. train</th><th data-sort="fit_seconds">Tiempo (s)</th><th></th></tr></thead>
+      <tbody>
+      {% for r in runs %}
+        <tr data-id="{{ r.id }}" class="{{ 'table-primary' if selected and selected.id == r.id }}"
+            data-kernel="{{ r.kernel }}" data-scaler="{{ r.scaler }}" data-cv_mean="{{ r.cv_mean or 0 }}"
+            data-accuracy="{{ r.accuracy or 0 }}" data-balanced_accuracy="{{ r.balanced_accuracy or 0 }}"
+            data-f1_macro="{{ r.f1_macro or 0 }}" data-f1_weighted="{{ r.f1_weighted or 0 }}"
+            data-roc_auc_macro="{{ r.roc_auc_macro or 0 }}" data-pr_auc_macro="{{ r.pr_auc_macro or 0 }}"
+            data-accuracy_train="{{ r.accuracy_train or 0 }}" data-fit_seconds="{{ r.fit_seconds or 0 }}">
+          <td>{{ r.id }}</td><td>{{ r.kernel }}</td><td>{{ r.scaler }}</td>
+          <td>{{ r.cv_mean|fmt(3) }}{% if r.cv_std is not none %} ± {{ r.cv_std|fmt(3) }}{% endif %}</td>
+          <td>{{ r.accuracy|fmt(4) }}</td><td class="fw-bold">{{ r.balanced_accuracy|fmt(4) }}</td>
+          <td class="fw-bold">{{ r.f1_macro|fmt(3) }}</td><td>{{ r.f1_weighted|fmt(3) }}</td>
+          <td>{{ r.roc_auc_macro|fmt(3) }}</td><td>{{ r.pr_auc_macro|fmt(3) }}</td>
+          <td>{{ r.accuracy_train|fmt(3) }}</td><td>{{ r.fit_seconds|fmt(2) }}</td>
+          <td>{% if r.has_model %}<button class="btn btn-sm btn-unir" data-select="{{ r.id }}">Seleccionar</button>{% else %}<span class="small text-muted">sin archivo</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <table class="table table-sm align-middle" id="eval-table">
+      <thead><tr>
+        <th data-sort="id">#</th><th data-sort="kernel">Kernel</th><th data-sort="scaler">Escalador</th>
+        <th data-sort="cv_mean">R² CV</th><th data-sort="r2">R² test</th><th data-sort="mae">MAE</th>
+        <th data-sort="rmse">RMSE</th><th data-sort="medae">MedAE</th><th data-sort="fit_seconds">Tiempo (s)</th><th></th></tr></thead>
+      <tbody>
+      {% for r in runs %}
+        <tr data-id="{{ r.id }}" class="{{ 'table-primary' if selected and selected.id == r.id }}"
+            data-kernel="{{ r.kernel }}" data-scaler="{{ r.scaler }}" data-cv_mean="{{ r.cv_mean or 0 }}" data-r2="{{ r.r2 or 0 }}"
+            data-mae="{{ r.mae or 0 }}" data-rmse="{{ r.rmse or 0 }}" data-medae="{{ r.medae or 0 }}" data-fit_seconds="{{ r.fit_seconds or 0 }}">
+          <td>{{ r.id }}</td><td>{{ r.kernel }}</td><td>{{ r.scaler }}</td>
+          <td>{{ r.cv_mean|fmt(3) }}{% if r.cv_std is not none %} ± {{ r.cv_std|fmt(3) }}{% endif %}</td>
+          <td>{{ r.r2|fmt(4) }}</td><td>{{ r.mae|fmt(3) }}</td><td>{{ r.rmse|fmt(3) }}</td><td>{{ r.medae|fmt(3) }}</td><td>{{ r.fit_seconds|fmt(2) }}</td>
+          <td>{% if r.has_model %}<button class="btn btn-sm btn-unir" data-select="{{ r.id }}">Seleccionar</button>{% else %}<span class="small text-muted">sin archivo</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<div class="mb-3 d-flex align-items-center gap-2">
+  <label class="form-label mb-0" for="eval-model">Modelo para los gráficos:</label>
+  <select class="form-select w-auto" id="eval-model">
+    {% for r in runs %}<option value="{{ r.id }}" {{ 'selected' if selected and selected.id == r.id }}>#{{ r.id }} {{ r.kernel }} / {{ r.scaler }} ({{ ('Acc. bal. ' ~ (r.balanced_accuracy|fmt(3))) if clf else ('R² ' ~ (r.r2|fmt(3))) }})</option>{% endfor %}
+  </select>
+</div>
+{% if clf %}
+  {% include "evaluation/_clf_detail.html" %}
+{% else %}
+<div class="row g-3">
+  <div class="col-lg-4"><div class="card app-card"><div class="card-header">R² y RMSE por modelo</div><div class="card-body"><div id="chart-bars" class="chart"></div></div></div></div>
+  <div class="col-lg-4"><div class="card app-card"><div class="card-header">Real frente a predicho</div><div class="card-body"><div id="chart-rvp" class="chart"></div></div></div></div>
+  <div class="col-lg-4"><div class="card app-card"><div class="card-header">Residuos frente a predicho</div><div class="card-body"><div id="chart-resid" class="chart"></div></div></div></div>
+  <div class="col-lg-4"><div class="card app-card"><div class="card-header">Histograma de residuos</div><div class="card-body"><div id="chart-rhist" class="chart"></div></div></div></div>
+</div>
+{% endif %}
+<div class="card app-card mt-4"><div class="card-header"><i class="fa-solid fa-map-location-dot me-2"></i>Predicción en los puntos de muestra</div>
+  <div class="card-body"><div class="d-flex justify-content-end mb-2">{{ point_style_control([("eval", "Predicción en las muestras")], "map-eval") }}</div>
+    <div class="fs-wrap" id="map-eval-fs">{{ map_box('map-eval', 480) }}<div class="fs-overlay">{{ fullscreen_button('map-eval-fs') }}</div></div><div id="map-legend" class="mt-2"></div></div></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('js/page_evaluacion.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageEvaluacion.init());</script>
+{% endblock %}

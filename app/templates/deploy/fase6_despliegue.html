@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "_macros.html" import stepper, job_progress, map_box, form_csrf, task_badge, point_style_control, pipeline_notice, fullscreen_button %}
+{% block title %}Despliegue · {{ project.name }}{% endblock %}
+{% block content %}
+<h1 class="h3 mb-0"><i class="fa-solid fa-map-location-dot me-2"></i>Despliegue</h1>
+<div class="text-muted small mb-2">{{ project.name }} {{ task_badge(project) }}</div>
+{{ stepper(project) }}
+{{ pipeline_notice(project, pipeline_saved) }}
+
+{% if not selected %}
+  <div class="alert alert-warning">Seleccione un modelo en <a href="{{ url_for('evaluation.page', pid=project.id) }}">Evaluación</a> antes de hacer kriging.</div>
+{% elif not shape or not grid %}
+  <div class="alert alert-warning">Se requieren un shape y una malla activos (fase Datos).</div>
+{% else %}
+<div class="small mb-3">Modelo: <strong>#{{ selected.id }} {{ selected.kernel_label }} / {{ selected.scaler_name }}</strong> · malla: {{ grid.n_points }} puntos · shape: {{ shape.original_name }}</div>
+<div class="card app-card mb-4"><div class="card-header"><i class="fa-solid fa-layer-group me-2"></i>Kriging ordinario</div>
+  <div class="card-body">
+    <form id="form-kriging" class="row g-3">
+      {{ form_csrf() }}
+      <div class="col-md-3"><span class="form-label d-block">Capas</span>
+        <label class="chip me-2"><input type="checkbox" name="sources" value="predicted" checked> {{ 'Clase predicha' if task == 'clasificacion' else 'Predicho' }}</label>
+        <label class="chip"><input type="checkbox" name="sources" value="original"> {{ 'Clase observada' if task == 'clasificacion' else 'Original' }}</label></div>
+      <div class="col-md-3"><label class="form-label" for="k-var">Variograma</label>
+        <select class="form-select" id="k-var">{% for v in variograms %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</select></div>
+      <div class="col-md-2"><label class="form-label" for="k-nlags">nlags</label><input class="form-control" type="number" id="k-nlags" value="450" min="5" max="1000"></div>
+      <div class="col-md-2"><label class="form-label" for="k-block">Bloque (puntos)</label><input class="form-control" type="number" id="k-block" value="5000" min="500" max="50000"></div>
+      <div class="col-md-2"><label class="form-label" for="k-opacity">Opacidad de la capa</label>
+        <input type="range" class="form-range" id="k-opacity" min="0.1" max="1" step="0.05" value="{{ default_opacity }}" aria-describedby="k-opacity-out">
+        <output id="k-opacity-out" class="small">{{ '%.2f' % default_opacity }}</output></div>
+      <div class="col-12"><button class="btn btn-unir" type="submit"><i class="fa-solid fa-play me-1"></i>Ejecutar kriging</button></div>
+    </form>
+    {{ job_progress(0) }}
+  </div>
+</div>
+{% endif %}
+
+<div class="card app-card mb-4"><div class="card-header"><i class="fa-solid fa-chart-area me-2"></i>Mapas generados</div>
+  <div class="card-body">
+    <div class="row g-3 mb-3">
+      <div class="col-md-6"><label class="form-label" for="layer-select">Capa en el mapa</label>
+        <select class="form-select" id="layer-select">{% for d in deployments if d.status == 'done' %}<option value="{{ d.id }}">{{ d.title }}</option>{% endfor %}</select></div>
+      <div class="col-md-6"><label class="form-label" for="layer-opacity">Opacidad adicional</label>
+        <input type="range" class="form-range" id="layer-opacity" min="0" max="1" step="0.05" value="1">
+        <div class="small text-muted">La transparencia ya viene en el PNG; este control la ajusta sobre el mapa.</div></div>
+    </div>
+    <div class="btn-group btn-group-sm mb-2" role="group" aria-label="Modo del mapa">
+      <button type="button" class="btn btn-outline-dark map-mode-active" id="mt-mode-query"><i class="fa-solid fa-circle-info me-1"></i>Consultar</button>
+      <button type="button" class="btn btn-outline-dark" id="mt-mode-predict"><i class="fa-solid fa-crosshairs me-1"></i>Predecir punto</button>
+    </div>
+    <div class="mb-2">{{ point_style_control([("predictions", "Marcadores de predicción")], "map-deploy") }}</div>
+    <div class="fs-wrap" id="map-deploy-fs">{{ map_box('map-deploy', 520) }}<div class="fs-overlay">{{ fullscreen_button('map-deploy-fs') }}</div></div>
+    <div id="map-legend" class="mt-2"></div>
+    <div class="small text-muted mt-1"><i class="fa-solid fa-hand-pointer me-1"></i>Haga clic en el mapa para consultar el valor en ese punto.</div>
+    {% include "deploy/_predict_panel.html" %}
+    <div class="row g-3 mt-2">
+      <div class="col-lg-6"><div class="card"><div class="card-header small">Variograma ajustado</div><div class="card-body"><div id="chart-variogram" class="chart"></div></div></div></div>
+      <div class="col-lg-6"><div class="card"><div class="card-header small">Comparación original frente a predicho</div><div class="card-body" id="compare-box"><span class="text-muted small">Requiere ambos mapas terminados.</span></div></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="card app-card mb-4"><div class="card-header"><i class="fa-solid fa-list me-2"></i>Capas y publicación</div>
+  <div class="card-body table-responsive">
+    {% if legacy_opacity %}
+    <div class="alert alert-info small py-2"><i class="fa-solid fa-circle-info me-1"></i>Hay mapas generados antes del sprint 3 con capa opaca. Use «Regenerar capas» para aplicar la opacidad ({{ '%.1f' % default_opacity }}) al PNG, los GeoTIFF y el KMZ.</div>
+    {% endif %}
+    <table class="table table-sm align-middle">
+      <thead><tr><th>#</th><th>Capa</th><th>Estado</th><th>Descargas</th><th>Publicación</th><th></th></tr></thead>
+      <tbody>
+      {% for d in deployments %}
+        <tr data-dep="{{ d.id }}">
+          <td>{{ d.id }}</td><td>{{ d.title }}<div class="small text-muted">{{ es(d.source) }} · {{ d.variogram_model }}{% if d.opacity is not none %} · opacidad {{ '%.2f' % d.opacity }}{% endif %}</div></td>
+          <td><span class="badge {{ 'bg-success' if d.status == 'done' else ('bg-danger' if d.status == 'error' else 'bg-secondary') }}">{{ es(d.status) }}</span>
+            {% if d.error_msg %}<div class="small text-danger">{{ d.error_msg }}</div>{% endif %}</td>
+          <td class="text-nowrap">{% if d.status == 'done' %}
+            <a class="btn btn-sm btn-outline-dark" href="{{ url_for('deploy.download', pid=project.id, did=d.id, fmt='png') }}">PNG</a>
+            <a class="btn btn-sm btn-outline-dark" href="{{ url_for('deploy.download', pid=project.id, did=d.id, fmt='tif3857') }}">TIF 3857</a>
+            <a class="btn btn-sm btn-outline-dark" href="{{ url_for('deploy.download', pid=project.id, did=d.id, fmt='tif4326') }}">TIF 4326</a>
+            <a class="btn btn-sm btn-outline-dark" href="{{ url_for('deploy.download', pid=project.id, did=d.id, fmt='kmz') }}">KMZ</a>
+            <button type="button" class="btn btn-sm btn-outline-dark" data-regenerate="{{ d.id }}" title="Regenerar capas (aplica la opacidad sin repetir el kriging)"><i class="fa-solid fa-rotate me-1"></i>Regenerar capas</button>{% endif %}</td>
+          <td>{% if d.published %}<a href="{{ url_for('public.page', slug=d.slug) }}" target="_blank" rel="noopener">/p/{{ d.slug }}</a>
+              <button class="btn btn-sm btn-outline-dark ms-1" data-unpublish="{{ d.id }}">Despublicar</button>
+              <button class="btn btn-sm btn-outline-dark ms-1" data-point-style-publish="{{ d.id }}" title="Aplicar el estilo actual al mapa público">Actualizar estilo público</button>
+              <div class="form-check form-switch small mt-1">
+                <input class="form-check-input predict-switch" type="checkbox" role="switch" id="sw-pred-{{ d.id }}" data-dep="{{ d.id }}" {{ 'checked' if d.allow_public_predict }}>
+                <label class="form-check-label" for="sw-pred-{{ d.id }}">Permitir predicción pública</label>
+              </div>
+            {% elif d.status == 'done' %}
+              <form class="publish-form d-flex gap-1 flex-wrap align-items-center" data-dep="{{ d.id }}">
+                <input class="form-control form-control-sm" name="title" value="{{ d.title }}" maxlength="150" required>
+                <input class="form-control form-control-sm" name="description" value="{{ d.description or '' }}" placeholder="Descripción">
+                <div class="form-check small mb-0">
+                  <input class="form-check-input" type="checkbox" id="pub-predict-{{ d.id }}" name="allow_public_predict">
+                  <label class="form-check-label" for="pub-predict-{{ d.id }}">Permitir predicción pública</label>
+                </div>
+                <button class="btn btn-sm btn-unir" type="submit"><i class="fa-solid fa-globe me-1"></i>Publicar</button>
+              </form>
+            {% endif %}</td>
+          <td><button class="btn btn-sm btn-outline-danger" data-delete="{{ d.id }}"><i class="fa-solid fa-trash"></i></button></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-muted small">Aún no hay mapas.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ asset('js/page_despliegue.js') }}"></script>
+<script>document.addEventListener('DOMContentLoaded', () => PageDespliegue.init());</script>
+{% endblock %}
